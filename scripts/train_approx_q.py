@@ -48,6 +48,10 @@ def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--episodes", type=int, default=5_000)
     p.add_argument("--learn-shop", action="store_true", help="also learn the shop (jokers, rerolls)")
+    p.add_argument("--shop-scope", choices=("jokers", "full"), default="jokers",
+                   help="jokers: buy/sell jokers, reroll, leave; full: also planets, booster packs, vouchers")
+    p.add_argument("--init-from", default=None, help="run dir whose weights_best.json initialises the learners")
+    p.add_argument("--freeze-hand", action="store_true", help="keep the hand weights fixed (greedy, no updates)")
     p.add_argument("--shaping", type=float, default=0.0, help="lambda of the potential Phi = lambda*phi; 0 = off")
     p.add_argument("--alpha", type=float, default=0.01)
     p.add_argument("--alpha-decay", type=float, default=0.0,
@@ -85,8 +89,14 @@ def main(argv=None):
 
     w_hand = np.zeros(len(HAND_FEATURES))
     w_shop = np.zeros(len(SHOP_FEATURES)) if args.learn_shop else None
+    if args.init_from:
+        init = json.loads((Path(args.init_from) / "weights_best.json").read_text())
+        init_hand = init["hand"] if "hand" in init else init
+        w_hand[:] = [init_hand.get(n, 0.0) for n in HAND_FEATURES]
+        if w_shop is not None and init.get("shop"):
+            w_shop[:] = [init["shop"].get(n, 0.0) for n in SHOP_FEATURES]
     agent = HybridAgent(w_hand, w_shop, rng, scorer=args.scorer, full_actions=args.full_actions,
-                        lookahead=args.lookahead)
+                        lookahead=args.lookahead, shop_scope=args.shop_scope)
     env = BalatroGymnasiumEnv(adapter_factory=DirectAdapter, reward_fn=make_reward(args.reward),
                               max_steps=args.max_steps, seed_prefix=f"TRAIN{args.seed}")
 
@@ -122,6 +132,8 @@ def main(argv=None):
 
     def td_update(learner, pending, X_next, Phi_next):
         """pending = (f(s,a), reward since s, Phi(s)); X_next None at the end of the episode."""
+        if learner == "hand" and args.freeze_hand:
+            return
         f_prev, r_acc, Phi_prev = pending
         w = agent.w[learner]
         future = 0.0 if X_next is None else args.gamma * float(np.max(X_next @ w))
@@ -153,7 +165,7 @@ def main(argv=None):
                     if pending[learner] is not None:
                         td_update(learner, pending[learner], X, Phi)
                     guide = agent.guide_row(env, legal) if args.explore == "smart" else None
-                    k = agent.pick(learner, X, eps, guide)
+                    k = agent.pick(learner, X, 0.0 if (learner == "hand" and args.freeze_hand) else eps, guide)
                     action = legal[k]
                     pending[learner] = (X[k].astype(np.float64), 0.0, Phi)
                     if learner == "shop" and env._action_table[int(action)].action_type == 8:

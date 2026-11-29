@@ -35,6 +35,10 @@ from jackdaw.env import FactoredAction  # noqa: E402
 from jackdaw.env.game_interface import game_state  # noqa: E402
 
 PLAY, DISCARD, REROLL, NEXT_ROUND, BUY, SELL_JOKER = 0, 1, 5, 6, 8, 9
+REDEEM_VOUCHER, OPEN_BOOSTER = 12, 13
+#: Vouchers the Balatro wiki recommends early (more hands/discards, shop size, prices, planets).
+GOOD_VOUCHERS = {"v_grabber", "v_nacho_tong", "v_wasteful", "v_recyclomancy", "v_overstock_norm",
+                 "v_clearance_sale", "v_telescope", "v_planet_merchant", "v_reroll_surplus"}
 RANK_ORDER = {r: i for i, r in enumerate(["2", "3", "4", "5", "6", "7", "8", "9", "10", "Jack", "Queen", "King", "Ace"])}
 
 HAND_FEATURES = [
@@ -81,8 +85,31 @@ SHOP_FEATURES = [
     "sell.bias",            # 1 for selling a joker
     "sell.power_loss",      # phi(build now) - phi(build without the joker)
     "sell.slots_full",      # 1 if every joker slot is taken
+    # --- extended shop (shop_scope="full"): planets, booster packs, vouchers
+    "planet.bias",          # 1 for buying a planet card
+    "planet.focus",         # 1 if it levels the focus hand type (most played so far)
+    "planet.gain",          # relative base-score gain of that hand type from one level
+    "planet.cost",          # price / 10
+    "planet.money_left",    # dollars after buying / 20
+    "pack.bias",            # 1 for opening a booster pack
+    "pack.celestial",       # pack kind one-hot: Celestial (planets)
+    "pack.buffoon",         # Buffoon (jokers)
+    "pack.arcana",          # Arcana (tarots)
+    "pack.other",           # Standard / Spectral
+    "pack.cost",            # price / 10
+    "pack.money_left",      # dollars after buying / 20
+    "voucher.bias",         # 1 for redeeming a voucher
+    "voucher.recommended",  # 1 if in GOOD_VOUCHERS
+    "voucher.cost",         # price / 10
+    "voucher.money_left",   # dollars after buying / 20
 ]
 HF = {n: i for i, n in enumerate(HAND_FEATURES)}
+
+from jackdaw.engine.data import load as _load_data  # noqa: E402
+_CENTERS = _load_data("centers")
+PLANET_HAND = {k: v.get("config", {}).get("hand_type") for k, v in _CENTERS.items() if v.get("set") == "Planet"}
+BOOSTER_KIND = {k: v.get("kind") for k, v in _CENTERS.items() if v.get("set") == "Booster"}
+HANDS = _load_data("hands")
 SF = {n: i for i, n in enumerate(SHOP_FEATURES)}
 
 
@@ -242,6 +269,29 @@ def step(env, action):
 
 
 # --------------------------------------------------------------------------- shop features
+def card_set_at(game, fa) -> str:
+    shop = game.shop_jokers
+    if fa.action_type != BUY or fa.entity_target is None or fa.entity_target >= len(shop):
+        return ""
+    return _card_set(shop[fa.entity_target])
+
+
+def focus_hand(levels) -> str | None:
+    """The most played hand type so far (ties: higher level); None before any play."""
+    best = max(levels.items(), key=lambda kv: (kv[1].played, kv[1].level), default=None)
+    return best[0] if best and best[1].played > 0 else None
+
+
+def shop_learner_owns(game, fa, scope: str) -> bool:
+    t = fa.action_type
+    if t in (REROLL, NEXT_ROUND, SELL_JOKER):
+        return True
+    if scope == "full" and t in (REDEEM_VOUCHER, OPEN_BOOSTER):
+        return True
+    kind = card_set_at(game, fa)
+    return kind == "Joker" or (scope == "full" and kind == "Planet")
+
+
 def is_joker_buy(game, fa) -> bool:
     shop = game.shop_jokers
     return fa.action_type == BUY and fa.entity_target is not None and fa.entity_target < len(shop) \
@@ -257,9 +307,39 @@ def shop_features(game, actions):
     nj = len(jokers) / 5
     tiers = min(max(dollars, 0), 25) // 5
     X = np.zeros((len(actions), len(SHOP_FEATURES)), np.float32)
+    focus = focus_hand(levels)
     for row, fa in enumerate(actions):
         t = fa.action_type
-        if t == BUY:
+        if t == BUY and card_set_at(game, fa) == "Planet":
+            card = shop[fa.entity_target]
+            hand_type = PLANET_HAND.get(card.key)
+            lv, hd = levels.get(hand_type), HANDS.get(hand_type, {})
+            if lv is not None and hd:
+                gain = (lv.chips + hd['l_chips']) * (lv.mult + hd['l_mult']) / max(1.0, lv.chips * lv.mult) - 1
+            else:
+                gain = 0.0
+            X[row, SF["planet.bias"]] = 1
+            X[row, SF["planet.focus"]] = float(hand_type is not None and hand_type == focus)
+            X[row, SF["planet.gain"]] = gain
+            X[row, SF["planet.cost"]] = card.cost / 10
+            X[row, SF["planet.money_left"]] = (dollars - card.cost) / 20
+        elif t == OPEN_BOOSTER:
+            card = game.shop_boosters[fa.entity_target]
+            kind = BOOSTER_KIND.get(card.key, "")
+            X[row, SF["pack.bias"]] = 1
+            X[row, SF["pack.celestial"]] = float(kind == "Celestial")
+            X[row, SF["pack.buffoon"]] = float(kind == "Buffoon")
+            X[row, SF["pack.arcana"]] = float(kind == "Arcana")
+            X[row, SF["pack.other"]] = float(kind not in ("Celestial", "Buffoon", "Arcana"))
+            X[row, SF["pack.cost"]] = card.cost / 10
+            X[row, SF["pack.money_left"]] = (dollars - card.cost) / 20
+        elif t == REDEEM_VOUCHER:
+            card = game.shop_vouchers[fa.entity_target]
+            X[row, SF["voucher.bias"]] = 1
+            X[row, SF["voucher.recommended"]] = float(card.key in GOOD_VOUCHERS)
+            X[row, SF["voucher.cost"]] = card.cost / 10
+            X[row, SF["voucher.money_left"]] = (dollars - card.cost) / 20
+        elif t == BUY:
             card = shop[fa.entity_target]
             m, x, c, cond = joker_numbers(card)
             left = dollars - card.cost
@@ -296,8 +376,10 @@ def shop_features(game, actions):
 class HybridAgent:
     """Smart agent everywhere, except the decisions the linear learners own."""
 
-    def __init__(self, w_hand, w_shop=None, rng=None, scorer="preview", full_actions=False, lookahead=0):
+    def __init__(self, w_hand, w_shop=None, rng=None, scorer="preview", full_actions=False, lookahead=0,
+                 shop_scope="jokers"):
         self.w = {"hand": w_hand, "shop": w_shop}
+        self.shop_scope = shop_scope
         self.scorer, self.full_actions = scorer, full_actions
         from lookahead import Lookahead
         self.lookahead = Lookahead(lookahead, np.random.default_rng(12345)) if lookahead else None
@@ -318,10 +400,10 @@ class HybridAgent:
                 legal = [i for i in np.flatnonzero(env.action_masks()) if table[i].action_type in (PLAY, DISCARD)]
                 actions = [table[i] for i in legal]
             return None, ("hand", legal, hand_features(game, actions, self.scorer, self.lookahead))
-        if self.w["shop"] is not None and game.phase == GamePhase.SHOP and (
-                t in (REROLL, NEXT_ROUND, SELL_JOKER) or is_joker_buy(game, table[smart_action])):
+        if self.w["shop"] is not None and game.phase == GamePhase.SHOP and \
+                shop_learner_owns(game, table[smart_action], self.shop_scope):
             legal = [i for i in np.flatnonzero(env.action_masks())
-                     if table[i].action_type in (REROLL, NEXT_ROUND, SELL_JOKER) or is_joker_buy(game, table[i])]
+                     if shop_learner_owns(game, table[i], self.shop_scope)]
             if legal:
                 return None, ("shop", legal, shop_features(game, [table[i] for i in legal]))
         return smart_action, None
@@ -385,4 +467,5 @@ def load_agent(run_dir: Path, which: str = "best") -> HybridAgent:
     config_path = Path(run_dir) / "config.json"
     config = json.loads(config_path.read_text()) if config_path.exists() else {}
     return HybridAgent(w_hand, w_shop, scorer=config.get("scorer", "estimate"),
-                       full_actions=config.get("full_actions", False), lookahead=config.get("lookahead", 0))
+                       full_actions=config.get("full_actions", False), lookahead=config.get("lookahead", 0),
+                       shop_scope=config.get("shop_scope", "jokers"))
