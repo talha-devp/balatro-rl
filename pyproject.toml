@@ -1,0 +1,30 @@
+[project]
+name = "balatro-rl"
+version = "0.1.0"
+description = "CMP4501 RL project: learning to play Balatro with the Jackdaw simulator"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "jackdaw",
+    "gymnasium>=1.0",
+    "numpy",
+    "torch",
+    "stable-baselines3>=2.4",
+    "sb3-contrib>=2.4",
+    "matplotlib",
+    "pandas",
+    "tensorboard",
+    "tqdm",
+    "rich",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+jackdaw = { url = "https://github.com/TylerFlar/jackdaw-balatro/releases/download/v0.4.0/jackdaw-0.4.0-cp312-abi3-win_amd64.whl" }
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

@@ -1,0 +1,30 @@
+{
+  "seeds": "10000000..10000199",
+  "reward": "shaped:loss=0,score_progress=0.1,blind_beaten=0.5,boss_beaten=0.3",
+  "agents": {
+    "random": {
+      "episodes": 200,
+      "ante_mean": 1.0,
+      "ante_std": 0.0,
+      "ante_max": 1.0,
+      "blinds_mean": 0.0,
+      "blinds_std": 0.0,
+      "win_rate": 0.0,
+      "reward_mean": 0.01783916666666667,
+      "length_mean": 9.335,
+      "seconds": 0.09267710000131046
+    },
+    "smart": {
+      "episodes": 200,
+      "ante_mean": 2.205,
+      "ante_std": 1.2208305106272501,
+      "ante_max": 6.0,
+      "blinds_mean": 5.04,
+      "blinds_std": 3.9031490958355164,
+      "win_rate": 0.0,
+      "reward_mean": 1.3822837614899002,
+      "length_mean": 47.615,
+      "seconds": 16.49769759999981
+    }
+  }
+}
