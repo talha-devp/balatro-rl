@@ -35,7 +35,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from approxq_agent import HAND_FEATURES, SHOP_FEATURES, HybridAgent, phi  # noqa: E402
+from approxq_agent import HAND_FEATURES, SHOP_FEATURES, HybridAgent, make_reward, phi  # noqa: E402
 
 import balatro_sb3 as demo  # noqa: E402  (path added by approxq_agent)
 from jackdaw.env import BalatroGymnasiumEnv, DirectAdapter  # noqa: E402
@@ -56,7 +56,9 @@ def parse_args(argv=None):
     p.add_argument("--eps-start", type=float, default=0.5)
     p.add_argument("--eps-end", type=float, default=0.02)
     p.add_argument("--eps-fraction", type=float, default=0.5)
-    p.add_argument("--reward", default=REWARD)
+    p.add_argument("--reward", default=REWARD, help='"blinds" (+1 per blind beaten) or a Jackdaw reward spec')
+    p.add_argument("--scorer", choices=("preview", "estimate"), default="preview",
+                   help="how hand features score a play: engine preview (exact) or the smart agent's estimate")
     p.add_argument("--max-steps", type=int, default=2_000)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--run-dir", default="runs/approxq")
@@ -78,8 +80,8 @@ def main(argv=None):
 
     w_hand = np.zeros(len(HAND_FEATURES))
     w_shop = np.zeros(len(SHOP_FEATURES)) if args.learn_shop else None
-    agent = HybridAgent(w_hand, w_shop, rng)
-    env = BalatroGymnasiumEnv(adapter_factory=DirectAdapter, reward_fn=demo.make_reward(args.reward),
+    agent = HybridAgent(w_hand, w_shop, rng, scorer=args.scorer)
+    env = BalatroGymnasiumEnv(adapter_factory=DirectAdapter, reward_fn=make_reward(args.reward),
                               max_steps=args.max_steps, seed_prefix=f"TRAIN{args.seed}")
 
     prog_f = open(run_dir / "progress.csv", "w", newline="")
@@ -105,7 +107,8 @@ def main(argv=None):
 
     def evaluate(ep):
         seeds = [VALIDATION_SEED_BASE + k for k in range(args.eval_episodes)]
-        s = demo.summarize(demo.run_episodes(agent.chooser(), seeds, reward=args.reward, max_steps=args.max_steps))
+        # the metrics (blinds, ante) do not depend on the reward; the eval env uses the standard one
+        s = demo.summarize(demo.run_episodes(agent.chooser(), seeds, reward=REWARD, max_steps=args.max_steps))
         evw.writerow([ep, steps, s["blinds_beaten"], s["ante_reached"], s["win_rate"], s["reward"], s["length"]])
         eval_f.flush()
         print(f"[eval @ {steps:,}] {demo.format_summary(s)}  (episode {ep:,})", flush=True)

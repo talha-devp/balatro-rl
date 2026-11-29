@@ -66,13 +66,14 @@ def play(choose, seed: int) -> dict:
     obs, _ = env.reset(seed=seed)
     s = Counter()
     bought = Counter()
-    was_shop, done, info = False, False, {}
+    prev_phase, done, info = None, False, {}
     while not done:
         g = env.game
         in_shop = g.phase == GamePhase.SHOP
-        if in_shop and not was_shop:
+        # a pack opened in the shop returns to the same shop: not a new visit
+        if in_shop and prev_phase not in (GamePhase.SHOP, GamePhase.PACK_OPENING):
             s["shop_visits"] += 1
-        was_shop = in_shop
+        prev_phase = g.phase
         before_jokers = Counter(j.key for j in g.jokers)
         before_dollars = g.dollars
         batch = {k: v[None] for k, v in obs.items()}

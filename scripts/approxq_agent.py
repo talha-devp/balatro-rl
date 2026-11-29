@@ -25,6 +25,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "third_party" / "jackdaw_examples"))
+import balatro_sb3 as demo  # noqa: E402
 from evaluate_agents import smart_chooser  # noqa: E402
 
 from jackdaw.cli.smart_agent import _HAND_PRIORITY, _card_set, _estimate_hand_score  # noqa: E402
@@ -88,6 +89,34 @@ def _num(v, default=0.0) -> float:
         return default
 
 
+# --------------------------------------------------------------------------- rewards
+def blinds_reward(t) -> float:
+    """+1 for every blind beaten, nothing else: the reward is the metric we report."""
+    return 1.0 if t.blind_beaten else 0.0
+
+
+def make_reward(spec: str):
+    """"blinds" (above), or one of Jackdaw's built-ins via the demo helper ("sparse", "shaped:...")."""
+    return blinds_reward if spec == "blinds" else demo.make_reward(spec)
+
+
+# --------------------------------------------------------------------------- scoring
+def play_score(game, cards, scorer: str) -> tuple[str, float]:
+    """(hand type, score) of playing these hand positions now.
+
+    "preview": the engine scores the play on a copy (jokers, enhancements, editions, seals, boss
+    debuffs), with every chance roll at its least lucky value so no future RNG is used.
+    "estimate": the smart agent's rough estimate (chips of all selected cards, printed joker values).
+    """
+    if scorer == "preview":
+        try:
+            s = game.preview_play(tuple(cards), rolls="low")
+        except Exception:  # a selection the rules refuse (e.g. The Psychic wants 5 cards)
+            return "High Card", 0.0
+        return s.hand_type, float(s.total)
+    return _estimate_hand_score(game, cards, game.hand, game.jokers, game.hand_levels)
+
+
 # --------------------------------------------------------------------------- build power
 REFERENCE_HANDS = (("Pair", 2, 20), ("Two Pair", 4, 30), ("Three of a Kind", 3, 30), ("Straight", 5, 40), ("Flush", 5, 40))
 
@@ -142,8 +171,8 @@ def kept_shape(hand, kept):
     return max(suits.values(), default=0) / 5, best / 5, max(groups.values(), default=0) / 4
 
 
-def hand_features(game, table, legal_idx):
-    hand, jokers, levels = game.hand, game.jokers, game.hand_levels
+def hand_features(game, table, legal_idx, scorer="preview"):
+    hand = game.hand
     blind = game.blind
     need = max(1.0, (blind.chips if blind else 1.0) - game.chips)
     hands, discards = game.hands_left, game.discards_left
@@ -154,7 +183,7 @@ def hand_features(game, table, legal_idx):
         if fa.action_type != PLAY:
             continue
         cards = list(fa.card_target or ())
-        htype, est = _estimate_hand_score(game, cards, hand, jokers, levels)
+        htype, est = play_score(game, cards, scorer)
         plays[row] = (cards, est)
         beats = est >= need
         X[row, HF["play.bias"]] = 1
@@ -240,8 +269,9 @@ def shop_features(game, table, legal_idx):
 class HybridAgent:
     """Smart agent everywhere, except the decisions the linear learners own."""
 
-    def __init__(self, w_hand, w_shop=None, rng=None):
+    def __init__(self, w_hand, w_shop=None, rng=None, scorer="preview"):
         self.w = {"hand": w_hand, "shop": w_shop}
+        self.scorer = scorer
         self.rng = rng if rng is not None else np.random.default_rng(0)
         self.smart = smart_chooser()
 
@@ -253,7 +283,7 @@ class HybridAgent:
         t = table[smart_action].action_type
         if t in (PLAY, DISCARD):
             legal = [i for i in np.flatnonzero(env.action_masks()) if table[i].action_type in (PLAY, DISCARD)]
-            return None, ("hand", legal, hand_features(game, table, legal))
+            return None, ("hand", legal, hand_features(game, table, legal, self.scorer))
         if self.w["shop"] is not None and game.phase == GamePhase.SHOP and (
                 t in (REROLL, NEXT_ROUND, SELL_JOKER) or is_joker_buy(game, table[smart_action])):
             legal = [i for i in np.flatnonzero(env.action_masks())
@@ -289,4 +319,6 @@ def load_agent(run_dir: Path, which: str = "best") -> HybridAgent:
         weights = {"hand": weights, "shop": None}
     w_hand = np.array([weights["hand"][n] for n in HAND_FEATURES])
     w_shop = np.array([weights["shop"][n] for n in SHOP_FEATURES]) if weights.get("shop") else None
-    return HybridAgent(w_hand, w_shop)
+    config_path = Path(run_dir) / "config.json"
+    scorer = json.loads(config_path.read_text()).get("scorer", "estimate") if config_path.exists() else "estimate"
+    return HybridAgent(w_hand, w_shop, scorer=scorer)
