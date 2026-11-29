@@ -12,7 +12,7 @@ Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
 uv sync
 ```
 
-This installs Jackdaw 0.4.0 (prebuilt Windows wheel), Gymnasium, PyTorch (CPU), Stable-Baselines3 and sb3-contrib.
+This installs Jackdaw 0.4.0 (prebuilt wheel), Gymnasium, PyTorch (CPU), Stable-Baselines3 and sb3-contrib.
 Windows and Linux (x86_64) wheels are selected automatically; on macOS, add the matching file from the
 [v0.4.0 release](https://github.com/TylerFlar/jackdaw-balatro/releases/tag/v0.4.0).
 
