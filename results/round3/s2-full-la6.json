@@ -1,0 +1,88 @@
+{
+  "approxq_la6": {
+    "spec": "approxq_la6=runs/approxq/s2-full-la6:best",
+    "episodes": 200,
+    "blinds_beaten": {
+      "mean": 8.565,
+      "std": 4.065515598964925
+    },
+    "ante_reached": {
+      "mean": 3.3,
+      "std": 1.2759861690150045
+    },
+    "shop_visits": {
+      "mean": 8.56,
+      "std": 4.0470101874453475
+    },
+    "jokers_bought": {
+      "mean": 4.415,
+      "std": 1.0856649306800614
+    },
+    "money_spent": {
+      "mean": 57.49,
+      "std": 36.117061211465746
+    },
+    "rerolls": {
+      "mean": 1.0,
+      "std": 1.8994841934075222
+    },
+    "jokers_sold": {
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "packs_opened": {
+      "mean": 3.175,
+      "std": 4.727166754794904
+    },
+    "vouchers": {
+      "mean": 1.905,
+      "std": 1.4754183462606163
+    },
+    "jokers_at_end": {
+      "mean": 4.255,
+      "std": 1.0124724700023024
+    },
+    "top_jokers": [
+      [
+        "j_faceless",
+        24
+      ],
+      [
+        "j_crazy",
+        22
+      ],
+      [
+        "j_devious",
+        21
+      ],
+      [
+        "j_golden",
+        17
+      ],
+      [
+        "j_green_joker",
+        17
+      ],
+      [
+        "j_sly",
+        17
+      ],
+      [
+        "j_swashbuckler",
+        16
+      ],
+      [
+        "j_hallucination",
+        16
+      ],
+      [
+        "j_red_card",
+        16
+      ],
+      [
+        "j_delayed_grat",
+        16
+      ]
+    ]
+  }
+}

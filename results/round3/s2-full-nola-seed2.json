@@ -1,0 +1,88 @@
+{
+  "approxq_nola_s2": {
+    "spec": "approxq_nola_s2=runs/approxq/s2-full-nola-seed2:best",
+    "episodes": 200,
+    "blinds_beaten": {
+      "mean": 7.68,
+      "std": 4.318663482069051
+    },
+    "ante_reached": {
+      "mean": 3.015,
+      "std": 1.3089467936255903
+    },
+    "shop_visits": {
+      "mean": 7.68,
+      "std": 4.318663482069051
+    },
+    "jokers_bought": {
+      "mean": 3.97,
+      "std": 1.4209841589192673
+    },
+    "money_spent": {
+      "mean": 48.525,
+      "std": 37.18890220531094
+    },
+    "rerolls": {
+      "mean": 0.965,
+      "std": 1.9629162491061674
+    },
+    "jokers_sold": {
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "packs_opened": {
+      "mean": 2.785,
+      "std": 5.052366478708357
+    },
+    "vouchers": {
+      "mean": 1.53,
+      "std": 1.5299686336982539
+    },
+    "jokers_at_end": {
+      "mean": 3.83,
+      "std": 1.3528677896533006
+    },
+    "top_jokers": [
+      [
+        "j_clever",
+        21
+      ],
+      [
+        "j_chaos",
+        19
+      ],
+      [
+        "j_devious",
+        18
+      ],
+      [
+        "j_red_card",
+        18
+      ],
+      [
+        "j_delayed_grat",
+        17
+      ],
+      [
+        "j_crazy",
+        17
+      ],
+      [
+        "j_zany",
+        16
+      ],
+      [
+        "j_faceless",
+        16
+      ],
+      [
+        "j_hallucination",
+        16
+      ],
+      [
+        "j_golden",
+        15
+      ]
+    ]
+  }
+}
