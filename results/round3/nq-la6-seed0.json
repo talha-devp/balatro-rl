@@ -1,0 +1,88 @@
+{
+  "neuralq_s0": {
+    "spec": "neuralq_s0=runs/neuralq/nq-la6-seed0:best",
+    "episodes": 200,
+    "blinds_beaten": {
+      "mean": 7.89,
+      "std": 4.513285803460556
+    },
+    "ante_reached": {
+      "mean": 3.06,
+      "std": 1.4058027624937917
+    },
+    "shop_visits": {
+      "mean": 7.885,
+      "std": 4.495869125761992
+    },
+    "jokers_bought": {
+      "mean": 4.15,
+      "std": 1.358945793010784
+    },
+    "money_spent": {
+      "mean": 52.525,
+      "std": 35.537924749166024
+    },
+    "rerolls": {
+      "mean": 0.93,
+      "std": 1.561181101653746
+    },
+    "jokers_sold": {
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "packs_opened": {
+      "mean": 2.69,
+      "std": 3.9676961911576134
+    },
+    "vouchers": {
+      "mean": 1.74,
+      "std": 1.537602388632262
+    },
+    "jokers_at_end": {
+      "mean": 3.975,
+      "std": 1.3278520078585072
+    },
+    "top_jokers": [
+      [
+        "j_faceless",
+        22
+      ],
+      [
+        "j_devious",
+        18
+      ],
+      [
+        "j_red_card",
+        18
+      ],
+      [
+        "j_blue_joker",
+        17
+      ],
+      [
+        "j_clever",
+        16
+      ],
+      [
+        "j_delayed_grat",
+        16
+      ],
+      [
+        "j_chaos",
+        16
+      ],
+      [
+        "j_swashbuckler",
+        16
+      ],
+      [
+        "j_crazy",
+        16
+      ],
+      [
+        "j_ice_cream",
+        15
+      ]
+    ]
+  }
+}

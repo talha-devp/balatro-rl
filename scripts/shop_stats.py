@@ -81,6 +81,15 @@ def make_chooser(spec: str):
         return choose
     if name.startswith("neuralq"):
         return load_neural_agent(*path.partition(":")[::2]).chooser()
+    if name.startswith("simshop"):
+        # hand from a trained approx-Q run, joker buying by simulated gain: simshop=<run>[:<threshold>[:<samples>]]
+        parts = path.split(":")
+        run, thr, samples = parts[0], (parts[1:2] or ["0.1"])[0], (parts[2:3] or ["6"])[0]
+        from joker_sim import RoundModel
+        agent = load_agent(Path(run), "best")
+        agent.sim = agent.sim or RoundModel(int(samples))
+        agent.sim_greedy = float(thr)
+        return agent.chooser()
     if name.startswith("approxq"):
         run, _, which = path.partition(":")
         return load_agent(Path(run), which or "best").chooser()

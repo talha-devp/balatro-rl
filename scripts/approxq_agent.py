@@ -395,6 +395,34 @@ class HybridAgent:
         self.lookahead = Lookahead(lookahead, np.random.default_rng(12345)) if lookahead else None
         self.rng = rng if rng is not None else np.random.default_rng(0)
         self.smart = smart_chooser()
+        self.sim_greedy = None   # threshold on sim_gain; see sim_greedy_shop
+
+    def sim_greedy_shop(self, env, smart_action):
+        """Model-based joker buying (one-step lookahead with the simulator as the model).
+
+        Whenever the smart agent would buy a joker, leave or reroll, buy instead the affordable joker
+        with the largest simulated gain if that gain exceeds the threshold and a slot is free;
+        a joker the smart agent wants but whose gain is below the threshold is not bought (the
+        action becomes the smart agent's choice with that joker removed: leaving the shop).
+        Returns a table index, or None to keep the smart agent's choice."""
+        game, table = env.game, env._action_table
+        fa = table[smart_action]
+        if not (fa.action_type in (REROLL, NEXT_ROUND) or is_joker_buy(game, fa)):
+            return None
+        mask = env.action_masks()
+        buys = [i for i in np.flatnonzero(mask) if is_joker_buy(game, table[i])]
+        if len(game.jokers) >= game_state(game).joker_slots or not buys:
+            return None
+        keys = {game.shop_jokers[table[i].entity_target].key for i in buys}
+        gains = self.sim.gains(game, sorted(keys))
+        best = max(buys, key=lambda i: gains.get(game.shop_jokers[table[i].entity_target].key, 0.0))
+        best_gain = gains.get(game.shop_jokers[table[best].entity_target].key, 0.0)
+        if best_gain > self.sim_greedy:
+            return int(best)
+        if is_joker_buy(game, fa):  # the smart agent's joker adds (almost) nothing: leave instead
+            leave = [i for i in np.flatnonzero(mask) if table[i].action_type == NEXT_ROUND]
+            return int(leave[0]) if leave else None
+        return None
 
     def decision(self, env):
         """(smart_action, None) when the smart agent acts, else (None, (learner, legal_idx, X))."""
@@ -412,6 +440,10 @@ class HybridAgent:
                 legal = [i for i in np.flatnonzero(env.action_masks()) if table[i].action_type in (PLAY, DISCARD)]
                 actions = [table[i] for i in legal]
             return None, ("hand", legal, hand_features(game, actions, self.scorer, self.lookahead))
+        if self.sim_greedy is not None and game.phase == GamePhase.SHOP:
+            choice = self.sim_greedy_shop(env, smart_action)
+            if choice is not None:
+                return choice, None
         if self.w["shop"] is not None and game.phase == GamePhase.SHOP and \
                 shop_learner_owns(game, table[smart_action], self.shop_scope):
             legal = [i for i in np.flatnonzero(env.action_masks())
