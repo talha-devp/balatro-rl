@@ -1,0 +1,88 @@
+{
+  "approxq_s3": {
+    "spec": "approxq_s3=runs/approxq/s3-preview-blinds-a003:best",
+    "episodes": 200,
+    "blinds_beaten": {
+      "mean": 7.825,
+      "std": 4.548385875269573
+    },
+    "ante_reached": {
+      "mean": 3.03,
+      "std": 1.3595373141413638
+    },
+    "shop_visits": {
+      "mean": 7.825,
+      "std": 4.548385875269573
+    },
+    "jokers_bought": {
+      "mean": 4.115,
+      "std": 1.3897597493106568
+    },
+    "money_spent": {
+      "mean": 52.53,
+      "std": 40.419149399646635
+    },
+    "rerolls": {
+      "mean": 1.065,
+      "std": 2.268591531697243
+    },
+    "jokers_sold": {
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "packs_opened": {
+      "mean": 3.125,
+      "std": 5.014489056974057
+    },
+    "vouchers": {
+      "mean": 1.635,
+      "std": 1.563328172481508
+    },
+    "jokers_at_end": {
+      "mean": 3.92,
+      "std": 1.2813309663104728
+    },
+    "top_jokers": [
+      [
+        "j_faceless",
+        25
+      ],
+      [
+        "j_red_card",
+        21
+      ],
+      [
+        "j_crazy",
+        20
+      ],
+      [
+        "j_blue_joker",
+        20
+      ],
+      [
+        "j_clever",
+        19
+      ],
+      [
+        "j_green_joker",
+        19
+      ],
+      [
+        "j_sly",
+        18
+      ],
+      [
+        "j_swashbuckler",
+        16
+      ],
+      [
+        "j_devious",
+        16
+      ],
+      [
+        "j_chaos",
+        16
+      ]
+    ]
+  }
+}

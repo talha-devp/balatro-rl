@@ -86,7 +86,7 @@ def approxq_run(run: Path) -> dict:
     """Approximate Q-learning runs count episodes, not env steps: steps/target are episodes."""
     config = json.loads((run / "config.json").read_text()) if (run / "config.json").exists() else {}
     info = {"target": int(config.get("episodes", 0)), "steps": 0, "fps": None, "evals": [], "train": {},
-            "finished": (run / "weights_final.json").exists(), "unit": "episodes"}
+            "finished": (run / "weights_final.json").exists() or (run / "model_final.pt").exists(), "unit": "episodes"}
     progress = run / "progress.csv"
     if progress.exists():
         info["mtime"] = progress.stat().st_mtime
@@ -117,11 +117,11 @@ def collect(root: Path) -> dict:
             if not run.is_dir() or not (run / "config.json").exists():
                 continue
             algo = algo_dir.name
-            info = {"dqn": dqn_run, "approxq": approxq_run}.get(algo, lambda r: ppo_run(r, root))(run)
+            info = {"dqn": dqn_run, "approxq": approxq_run, "neuralq": approxq_run}.get(algo, lambda r: ppo_run(r, root))(run)
             recent = now - info.get("mtime", 0) < ACTIVE_SECONDS
             if (run / "DONE").exists() or (info["target"] and info["steps"] >= info["target"]):
                 state = "done"
-            elif recent and not (info["finished"] and algo in ("dqn", "approxq")):
+            elif recent and not (info["finished"] and algo in ("dqn", "approxq", "neuralq")):
                 state = "running"
             elif info["finished"]:
                 state = "done"
