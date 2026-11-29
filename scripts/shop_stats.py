@@ -32,6 +32,30 @@ REWARD = "shaped:loss=0,score_progress=0.1,blind_beaten=0.5,boss_beaten=0.3"
 TYPE = {5: "rerolls", 9: "jokers_sold", 12: "vouchers", 13: "packs_opened"}
 
 
+def load_neural_agent(run_dir: str, which: str = ""):
+    """A HybridAgent whose hand decisions come from a trained candidate-conditioned Q-network
+    (train_neural_q.py); `which` is "best" (default) or "final"."""
+    import json
+
+    import torch
+    from approxq_agent import HAND_FEATURES, HybridAgent
+    from train_neural_q import build_mlp
+
+    ckpt = torch.load(Path(run_dir) / f"model_{which or 'best'}.pt", map_location="cpu", weights_only=False)
+    q = build_mlp(len(HAND_FEATURES), ckpt["net"])
+    q.load_state_dict(ckpt["q"])
+    q.eval()
+    config = json.loads((Path(run_dir) / "config.json").read_text())
+
+    class NeuralAgent(HybridAgent):
+        def pick(self, learner, X, eps, guide=None):
+            with torch.no_grad():
+                return int(q(torch.from_numpy(np.asarray(X, np.float32))).squeeze(1).argmax())
+
+    return NeuralAgent(np.zeros(len(HAND_FEATURES)), None, scorer="preview",
+                       full_actions=config.get("full_actions", False), lookahead=config.get("lookahead", 0))
+
+
 def make_chooser(spec: str):
     name, _, path = spec.partition("=")
     if name == "random":
@@ -55,6 +79,8 @@ def make_chooser(spec: str):
             qv[~masks] = -np.inf
             return [int(a) for a in qv.argmax(axis=1)]
         return choose
+    if name.startswith("neuralq"):
+        return load_neural_agent(*path.partition(":")[::2]).chooser()
     if name.startswith("approxq"):
         run, _, which = path.partition(":")
         return load_agent(Path(run), which or "best").chooser()
