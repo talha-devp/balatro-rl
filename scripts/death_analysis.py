@@ -20,6 +20,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shop_stats import REWARD, make_chooser  # noqa: E402
+from approxq_agent import step  # noqa: E402
 
 import balatro_sb3 as demo  # noqa: E402
 
@@ -36,7 +37,7 @@ def run(choose, seed):
                     "max_level": max((lv.level for lv in g.hand_levels.values()), default=1),
                     "dollars": g.dollars}
         batch = {k: v[None] for k, v in obs.items()}
-        obs, _, term, trunc, info = env.step(int(choose([env], batch, env.action_masks()[None])[0]))
+        obs, _, term, trunc, info = step(env, choose([env], batch, env.action_masks()[None])[0])
         done = term or trunc
         g = env.game
         if last is not None and g.blind is not None and g.blind.key == last["blind"]:

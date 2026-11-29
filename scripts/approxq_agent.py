@@ -15,6 +15,7 @@ F(s, s') = gamma * Phi(s') - Phi(s), with Phi = lambda * phi and Phi(terminal) =
 
 from __future__ import annotations
 
+import itertools
 import math
 import sys
 from collections import Counter
@@ -30,6 +31,7 @@ from evaluate_agents import smart_chooser  # noqa: E402
 
 from jackdaw.cli.smart_agent import _HAND_PRIORITY, _card_set, _estimate_hand_score  # noqa: E402
 from jackdaw.engine.actions import GamePhase  # noqa: E402
+from jackdaw.env import FactoredAction  # noqa: E402
 from jackdaw.env.game_interface import game_state  # noqa: E402
 
 PLAY, DISCARD, REROLL, NEXT_ROUND, BUY, SELL_JOKER = 0, 1, 5, 6, 8, 9
@@ -52,6 +54,8 @@ HAND_FEATURES = [
     "disc.rank_group",      # most cards of one rank kept / 4
     "disc.hands_left",      # hands left / 4
     "disc.discards_left",   # discards left / 4
+    "disc.mc_p_beat",       # lookahead: P[best play after the discard reaches the chips needed]
+    "disc.mc_cover",        # lookahead: E[min(best play after the discard / chips needed, 2)]
 ]
 
 SHOP_FEATURES = [
@@ -171,15 +175,15 @@ def kept_shape(hand, kept):
     return max(suits.values(), default=0) / 5, best / 5, max(groups.values(), default=0) / 4
 
 
-def hand_features(game, table, legal_idx, scorer="preview"):
+def hand_features(game, actions, scorer="preview", lookahead=None):
+    """Feature matrix (len(actions), len(HAND_FEATURES)) for PlayHand / Discard FactoredActions."""
     hand = game.hand
     blind = game.blind
     need = max(1.0, (blind.chips if blind else 1.0) - game.chips)
     hands, discards = game.hands_left, game.discards_left
-    X = np.zeros((len(legal_idx), len(HAND_FEATURES)), np.float32)
+    X = np.zeros((len(actions), len(HAND_FEATURES)), np.float32)
     plays = {}
-    for row, i in enumerate(legal_idx):
-        fa = table[i]
+    for row, fa in enumerate(actions):
         if fa.action_type != PLAY:
             continue
         cards = list(fa.card_target or ())
@@ -194,8 +198,9 @@ def hand_features(game, table, legal_idx, scorer="preview"):
         X[row, HF["play.last_hand_short"]] = float(hands == 1 and not beats)
         X[row, HF["play.hands_left"]] = 0 if beats else (hands - 1) / 4
     best_cards, best_est = max(plays.values(), key=lambda p: p[1]) if plays else ([], 0.0)
-    for row, i in enumerate(legal_idx):
-        fa = table[i]
+    if lookahead is not None and any(fa.action_type == DISCARD for fa in actions):
+        lookahead.prepare(game)
+    for row, fa in enumerate(actions):
         if fa.action_type != DISCARD:
             continue
         cards = set(fa.card_target or ())
@@ -210,7 +215,30 @@ def hand_features(game, table, legal_idx, scorer="preview"):
         X[row, HF["disc.rank_group"]] = group
         X[row, HF["disc.hands_left"]] = hands / 4
         X[row, HF["disc.discards_left"]] = discards / 4
+        if lookahead is not None:
+            X[row, HF["disc.mc_p_beat"]], X[row, HF["disc.mc_cover"]] = lookahead.discard(cards)
     return X
+
+
+def all_card_actions(env):
+    """Every PlayHand / Discard of 1-5 hand cards the env allows now, not only the table's sample
+    (the table keeps at most 200 selections of a kind, so it can miss the best play)."""
+    n = len(env.game.hand)
+    out = []
+    for t in (PLAY, DISCARD):
+        for k in range(1, min(5, n) + 1):
+            for combo in itertools.combinations(range(n), k):
+                fa = FactoredAction(t, combo, None)
+                if env.offers(fa):
+                    out.append(fa)
+    return out
+
+
+def step(env, action):
+    """Step with a table index or a FactoredAction (one the table may not hold)."""
+    if isinstance(action, FactoredAction):
+        return env.step_factored(action)
+    return env.step(int(action))
 
 
 # --------------------------------------------------------------------------- shop features
@@ -220,7 +248,7 @@ def is_joker_buy(game, fa) -> bool:
         and _card_set(shop[fa.entity_target]) == "Joker"
 
 
-def shop_features(game, table, legal_idx):
+def shop_features(game, actions):
     dollars, jokers, levels = game.dollars, list(game.jokers), game.hand_levels
     shop = game.shop_jokers
     slots = game_state(game).joker_slots
@@ -228,9 +256,8 @@ def shop_features(game, table, legal_idx):
     base = phi(levels, jokers)
     nj = len(jokers) / 5
     tiers = min(max(dollars, 0), 25) // 5
-    X = np.zeros((len(legal_idx), len(SHOP_FEATURES)), np.float32)
-    for row, i in enumerate(legal_idx):
-        fa = table[i]
+    X = np.zeros((len(actions), len(SHOP_FEATURES)), np.float32)
+    for row, fa in enumerate(actions):
         t = fa.action_type
         if t == BUY:
             card = shop[fa.entity_target]
@@ -269,9 +296,11 @@ def shop_features(game, table, legal_idx):
 class HybridAgent:
     """Smart agent everywhere, except the decisions the linear learners own."""
 
-    def __init__(self, w_hand, w_shop=None, rng=None, scorer="preview"):
+    def __init__(self, w_hand, w_shop=None, rng=None, scorer="preview", full_actions=False, lookahead=0):
         self.w = {"hand": w_hand, "shop": w_shop}
-        self.scorer = scorer
+        self.scorer, self.full_actions = scorer, full_actions
+        from lookahead import Lookahead
+        self.lookahead = Lookahead(lookahead, np.random.default_rng(12345)) if lookahead else None
         self.rng = rng if rng is not None else np.random.default_rng(0)
         self.smart = smart_chooser()
 
@@ -282,20 +311,35 @@ class HybridAgent:
         game = env.game
         t = table[smart_action].action_type
         if t in (PLAY, DISCARD):
-            legal = [i for i in np.flatnonzero(env.action_masks()) if table[i].action_type in (PLAY, DISCARD)]
-            return None, ("hand", legal, hand_features(game, table, legal, self.scorer))
+            if self.full_actions:
+                legal = all_card_actions(env)
+                actions = legal
+            else:
+                legal = [i for i in np.flatnonzero(env.action_masks()) if table[i].action_type in (PLAY, DISCARD)]
+                actions = [table[i] for i in legal]
+            return None, ("hand", legal, hand_features(game, actions, self.scorer, self.lookahead))
         if self.w["shop"] is not None and game.phase == GamePhase.SHOP and (
                 t in (REROLL, NEXT_ROUND, SELL_JOKER) or is_joker_buy(game, table[smart_action])):
             legal = [i for i in np.flatnonzero(env.action_masks())
                      if table[i].action_type in (REROLL, NEXT_ROUND, SELL_JOKER) or is_joker_buy(game, table[i])]
             if legal:
-                return None, ("shop", legal, shop_features(game, table, legal))
+                return None, ("shop", legal, shop_features(game, [table[i] for i in legal]))
         return smart_action, None
 
-    def pick(self, learner, X, eps):
+    def pick(self, learner, X, eps, guide=None):
+        """epsilon-greedy; with probability eps explore: the guide's row if given, else a random one."""
         if self.rng.random() < eps:
-            return int(self.rng.integers(len(X)))
+            return guide if guide is not None else int(self.rng.integers(len(X)))
         return int(np.argmax(X @ self.w[learner]))
+
+    def guide_row(self, env, legal):
+        """Row of the smart agent's choice among `legal` (indices or FactoredActions), or None."""
+        sa = self.smart([env], None, None)[0]
+        fa = env._action_table[sa]
+        for row, a in enumerate(legal):
+            if (a == sa) if not isinstance(a, FactoredAction) else (a == fa):
+                return row
+        return None
 
     def chooser(self):
         """Greedy policy in the form demo.run_episodes expects."""
@@ -307,9 +351,28 @@ class HybridAgent:
                     out.append(int(smart_action))
                 else:
                     learner, legal, X = dec
-                    out.append(int(legal[self.pick(learner, X, 0.0)]))
+                    out.append(legal[self.pick(learner, X, 0.0)])
             return out
         return choose
+
+    def evaluate(self, seeds, max_steps=2_000) -> dict:
+        """Greedy play from each seed (demo.run_episodes + summarize, stepping actions the
+        table may not hold)."""
+        choose = self.chooser()
+        res = []
+        for seed in seeds:
+            env = demo.make_env(max_steps=max_steps)
+            env.reset(seed=seed)
+            done, total, length, info, trunc = False, 0.0, 0, {}, False
+            while not done:
+                _, r, term, trunc, info = step(env, choose([env], None, None)[0])
+                total, length, done = total + r, length + 1, term or trunc
+            res.append((info.get("balatro/ante_reached", 1), info.get("balatro/rounds_beaten", 0),
+                        info.get("balatro/won", False), total, length, trunc))
+        a = np.array(res, float)
+        return {"episodes": float(len(res)), "ante_reached": a[:, 0].mean(), "blinds_beaten": a[:, 1].mean(),
+                "win_rate": a[:, 2].mean(), "reward": a[:, 3].mean(), "length": a[:, 4].mean(),
+                "truncated": a[:, 5].mean(), "refused": 0.0}
 
 
 def load_agent(run_dir: Path, which: str = "best") -> HybridAgent:
@@ -317,8 +380,9 @@ def load_agent(run_dir: Path, which: str = "best") -> HybridAgent:
     weights = json.loads((Path(run_dir) / f"weights_{which}.json").read_text())
     if "hand" not in weights:  # first runs saved the hand weights only, as a flat mapping
         weights = {"hand": weights, "shop": None}
-    w_hand = np.array([weights["hand"][n] for n in HAND_FEATURES])
-    w_shop = np.array([weights["shop"][n] for n in SHOP_FEATURES]) if weights.get("shop") else None
+    w_hand = np.array([weights["hand"].get(n, 0.0) for n in HAND_FEATURES])
+    w_shop = np.array([weights["shop"].get(n, 0.0) for n in SHOP_FEATURES]) if weights.get("shop") else None
     config_path = Path(run_dir) / "config.json"
-    scorer = json.loads(config_path.read_text()).get("scorer", "estimate") if config_path.exists() else "estimate"
-    return HybridAgent(w_hand, w_shop, scorer=scorer)
+    config = json.loads(config_path.read_text()) if config_path.exists() else {}
+    return HybridAgent(w_hand, w_shop, scorer=config.get("scorer", "estimate"),
+                       full_actions=config.get("full_actions", False), lookahead=config.get("lookahead", 0))

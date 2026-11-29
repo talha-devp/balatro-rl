@@ -35,7 +35,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from approxq_agent import HAND_FEATURES, SHOP_FEATURES, HybridAgent, make_reward, phi  # noqa: E402
+from approxq_agent import HAND_FEATURES, SHOP_FEATURES, HybridAgent, make_reward, phi, step  # noqa: E402
 
 import balatro_sb3 as demo  # noqa: E402  (path added by approxq_agent)
 from jackdaw.env import BalatroGymnasiumEnv, DirectAdapter  # noqa: E402
@@ -59,6 +59,11 @@ def parse_args(argv=None):
     p.add_argument("--reward", default=REWARD, help='"blinds" (+1 per blind beaten) or a Jackdaw reward spec')
     p.add_argument("--scorer", choices=("preview", "estimate"), default="preview",
                    help="how hand features score a play: engine preview (exact) or the smart agent's estimate")
+    p.add_argument("--full-actions", action="store_true",
+                   help="consider every legal play/discard, not only the env table's sample of 200")
+    p.add_argument("--lookahead", type=int, default=0, help="Monte Carlo samples per discard (0 = off)")
+    p.add_argument("--explore", choices=("random", "smart"), default="random",
+                   help="exploratory action: uniform random, or the smart agent's choice (Q-learning is off-policy)")
     p.add_argument("--max-steps", type=int, default=2_000)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--run-dir", default="runs/approxq")
@@ -80,7 +85,8 @@ def main(argv=None):
 
     w_hand = np.zeros(len(HAND_FEATURES))
     w_shop = np.zeros(len(SHOP_FEATURES)) if args.learn_shop else None
-    agent = HybridAgent(w_hand, w_shop, rng, scorer=args.scorer)
+    agent = HybridAgent(w_hand, w_shop, rng, scorer=args.scorer, full_actions=args.full_actions,
+                        lookahead=args.lookahead)
     env = BalatroGymnasiumEnv(adapter_factory=DirectAdapter, reward_fn=make_reward(args.reward),
                               max_steps=args.max_steps, seed_prefix=f"TRAIN{args.seed}")
 
@@ -108,7 +114,7 @@ def main(argv=None):
     def evaluate(ep):
         seeds = [VALIDATION_SEED_BASE + k for k in range(args.eval_episodes)]
         # the metrics (blinds, ante) do not depend on the reward; the eval env uses the standard one
-        s = demo.summarize(demo.run_episodes(agent.chooser(), seeds, reward=REWARD, max_steps=args.max_steps))
+        s = agent.evaluate(seeds, max_steps=args.max_steps)
         evw.writerow([ep, steps, s["blinds_beaten"], s["ante_reached"], s["win_rate"], s["reward"], s["length"]])
         eval_f.flush()
         print(f"[eval @ {steps:,}] {demo.format_summary(s)}  (episode {ep:,})", flush=True)
@@ -146,14 +152,15 @@ def main(argv=None):
                            if args.shaping and learner == "shop" else 0.0)
                     if pending[learner] is not None:
                         td_update(learner, pending[learner], X, Phi)
-                    k = agent.pick(learner, X, eps)
-                    action = int(legal[k])
+                    guide = agent.guide_row(env, legal) if args.explore == "smart" else None
+                    k = agent.pick(learner, X, eps, guide)
+                    action = legal[k]
                     pending[learner] = (X[k].astype(np.float64), 0.0, Phi)
-                    if learner == "shop" and env._action_table[action].action_type == 8:
+                    if learner == "shop" and env._action_table[int(action)].action_type == 8:
                         bought += 1
                 else:
                     action = int(smart_action)
-                _, r, term, trunc, info = env.step(action)
+                _, r, term, trunc, info = step(env, action)
                 steps += 1
                 ep_ret += r
                 done = term or trunc

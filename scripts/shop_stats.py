@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from approxq_agent import load_agent  # noqa: E402  (also puts the Jackdaw examples on sys.path)
+from approxq_agent import load_agent, step  # noqa: E402  (also puts the Jackdaw examples on sys.path)
 
 import balatro_sb3 as demo  # noqa: E402
 from evaluate_agents import smart_chooser  # noqa: E402
@@ -77,11 +77,11 @@ def play(choose, seed: int) -> dict:
         before_jokers = Counter(j.key for j in g.jokers)
         before_dollars = g.dollars
         batch = {k: v[None] for k, v in obs.items()}
-        action = int(choose([env], batch, env.action_masks()[None])[0])
-        t = env._action_table[action].action_type
+        action = choose([env], batch, env.action_masks()[None])[0]
+        t = action.action_type if hasattr(action, "action_type") else env._action_table[int(action)].action_type
         if t in TYPE and in_shop:
             s[TYPE[t]] += 1
-        obs, _, term, trunc, info = env.step(action)
+        obs, _, term, trunc, info = step(env, action)
         done = term or trunc
         g = env.game
         if in_shop or g.phase in (GamePhase.SHOP,):
