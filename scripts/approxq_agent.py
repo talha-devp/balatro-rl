@@ -102,6 +102,8 @@ SHOP_FEATURES = [
     "voucher.recommended",  # 1 if in GOOD_VOUCHERS
     "voucher.cost",         # price / 10
     "voucher.money_left",   # dollars after buying / 20
+    # --- simulation-based joker value (joker_sim.py), 0 when off
+    "buy.sim_gain",         # log(mean best score of sampled hands with the joker / without)
 ]
 HF = {n: i for i, n in enumerate(HAND_FEATURES)}
 
@@ -298,7 +300,7 @@ def is_joker_buy(game, fa) -> bool:
         and _card_set(shop[fa.entity_target]) == "Joker"
 
 
-def shop_features(game, actions):
+def shop_features(game, actions, sim=None):
     dollars, jokers, levels = game.dollars, list(game.jokers), game.hand_levels
     shop = game.shop_jokers
     slots = game_state(game).joker_slots
@@ -308,6 +310,11 @@ def shop_features(game, actions):
     tiers = min(max(dollars, 0), 25) // 5
     X = np.zeros((len(actions), len(SHOP_FEATURES)), np.float32)
     focus = focus_hand(levels)
+    sim_gain = {}
+    if sim is not None:
+        keys = {shop[fa.entity_target].key for fa in actions
+                if fa.action_type == BUY and card_set_at(game, fa) == "Joker"}
+        sim_gain = sim.gains(game, sorted(keys)) if keys else {}
     for row, fa in enumerate(actions):
         t = fa.action_type
         if t == BUY and card_set_at(game, fa) == "Planet":
@@ -354,6 +361,7 @@ def shop_features(game, actions):
             X[row, SF["buy.money_left"]] = left / 20
             X[row, SF["buy.interest_loss"]] = (tiers - min(max(left, 0), 25) // 5) / 5
             X[row, SF["buy.n_jokers"]] = nj
+            X[row, SF["buy.sim_gain"]] = sim_gain.get(card.key, 0.0)
         elif t == REROLL:
             X[row, SF["reroll.bias"]] = 1
             X[row, SF["reroll.cost"]] = reroll_cost / 10
@@ -377,8 +385,10 @@ class HybridAgent:
     """Smart agent everywhere, except the decisions the linear learners own."""
 
     def __init__(self, w_hand, w_shop=None, rng=None, scorer="preview", full_actions=False, lookahead=0,
-                 shop_scope="jokers"):
+                 shop_scope="jokers", sim_jokers=0):
         self.w = {"hand": w_hand, "shop": w_shop}
+        from joker_sim import RoundModel
+        self.sim = RoundModel(sim_jokers) if sim_jokers else None
         self.shop_scope = shop_scope
         self.scorer, self.full_actions = scorer, full_actions
         from lookahead import Lookahead
@@ -391,6 +401,8 @@ class HybridAgent:
         smart_action = self.smart([env], None, None)[0]
         table = env._action_table
         game = env.game
+        if self.sim is not None:
+            self.sim.observe(game)
         t = table[smart_action].action_type
         if t in (PLAY, DISCARD):
             if self.full_actions:
@@ -405,7 +417,7 @@ class HybridAgent:
             legal = [i for i in np.flatnonzero(env.action_masks())
                      if shop_learner_owns(game, table[i], self.shop_scope)]
             if legal:
-                return None, ("shop", legal, shop_features(game, [table[i] for i in legal]))
+                return None, ("shop", legal, shop_features(game, [table[i] for i in legal], self.sim))
         return smart_action, None
 
     def pick(self, learner, X, eps, guide=None):
@@ -468,4 +480,4 @@ def load_agent(run_dir: Path, which: str = "best") -> HybridAgent:
     config = json.loads(config_path.read_text()) if config_path.exists() else {}
     return HybridAgent(w_hand, w_shop, scorer=config.get("scorer", "estimate"),
                        full_actions=config.get("full_actions", False), lookahead=config.get("lookahead", 0),
-                       shop_scope=config.get("shop_scope", "jokers"))
+                       shop_scope=config.get("shop_scope", "jokers"), sim_jokers=config.get("sim_jokers", 0))
