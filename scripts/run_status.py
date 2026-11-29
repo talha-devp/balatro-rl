@@ -82,6 +82,31 @@ def dqn_run(run: Path) -> dict:
     return info
 
 
+def approxq_run(run: Path) -> dict:
+    """Approximate Q-learning runs count episodes, not env steps: steps/target are episodes."""
+    config = json.loads((run / "config.json").read_text()) if (run / "config.json").exists() else {}
+    info = {"target": int(config.get("episodes", 0)), "steps": 0, "fps": None, "evals": [], "train": {},
+            "finished": (run / "weights_final.json").exists(), "unit": "episodes"}
+    progress = run / "progress.csv"
+    if progress.exists():
+        info["mtime"] = progress.stat().st_mtime
+        rows = list(csv.DictReader(progress.open(encoding="utf-8")))
+        if rows:
+            last = rows[-1]
+            info["steps"] = int(float(last["episodes"]))
+            # episodes per second, so the remaining time works out in the same unit
+            info["fps"] = float(last["fps"]) * info["steps"] / max(1.0, float(last["timesteps"]))
+            info["train"] = {"blinds_beaten": float(last["blinds_beaten"]), "ante_reached": float(last["ante_reached"]),
+                             "win_rate": float(last["win_rate"]), "epsilon": float(last["epsilon"])}
+    evals = run / "eval.csv"
+    if evals.exists():
+        for row in csv.DictReader(evals.open(encoding="utf-8")):
+            info["evals"].append({"kind": "eval", "steps": int(float(row["episodes"])),
+                                  "ante": float(row["ante_reached"]), "blinds": float(row["blinds_beaten"]),
+                                  "win": float(row["win_rate"])})
+    return info
+
+
 def collect(root: Path) -> dict:
     now = time.time()
     runs = []
@@ -92,11 +117,11 @@ def collect(root: Path) -> dict:
             if not run.is_dir() or not (run / "config.json").exists():
                 continue
             algo = algo_dir.name
-            info = dqn_run(run) if algo == "dqn" else ppo_run(run, root)
+            info = {"dqn": dqn_run, "approxq": approxq_run}.get(algo, lambda r: ppo_run(r, root))(run)
             recent = now - info.get("mtime", 0) < ACTIVE_SECONDS
             if (run / "DONE").exists() or (info["target"] and info["steps"] >= info["target"]):
                 state = "done"
-            elif recent and not (info["finished"] and algo == "dqn"):
+            elif recent and not (info["finished"] and algo in ("dqn", "approxq")):
                 state = "running"
             elif info["finished"]:
                 state = "done"
