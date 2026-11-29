@@ -1,0 +1,62 @@
+{
+  "model": "runs/ppo/local-test-seed0/final_model.zip",
+  "model_timesteps": 5005312,
+  "action_version": 3,
+  "reward": "shaped:loss=0,score_progress=0.1,blind_beaten=0.5,boss_beaten=0.3",
+  "max_steps": 2000,
+  "seeds": "10000000..10000199",
+  "agents": {
+    "ppo_greedy": {
+      "episodes": 200.0,
+      "ante_reached": 1.74,
+      "blinds_beaten": 3.415,
+      "win_rate": 0.0,
+      "reward": 0.8810777349747485,
+      "length": 50.715,
+      "truncated": 0.0,
+      "refused": 0.0,
+      "blinds_beaten_sem": 0.22918662163766984,
+      "max_ante": 6.0,
+      "seconds": 0.9249242000005324
+    },
+    "ppo_sampled": {
+      "episodes": 200.0,
+      "ante_reached": 1.555,
+      "blinds_beaten": 2.79,
+      "win_rate": 0.0,
+      "reward": 0.6988441505050511,
+      "length": 40.725,
+      "truncated": 0.0,
+      "refused": 0.0,
+      "blinds_beaten_sem": 0.19678189850158842,
+      "max_ante": 5.0,
+      "seconds": 0.8068242999979702
+    },
+    "random": {
+      "episodes": 200.0,
+      "ante_reached": 1.0,
+      "blinds_beaten": 0.0,
+      "win_rate": 0.0,
+      "reward": 0.01783916666666667,
+      "length": 9.335,
+      "truncated": 0.0,
+      "refused": 0.0,
+      "blinds_beaten_sem": 0.0,
+      "max_ante": 1.0,
+      "seconds": 0.11673650000011548
+    },
+    "smart": {
+      "episodes": 200.0,
+      "ante_reached": 2.205,
+      "blinds_beaten": 5.04,
+      "win_rate": 0.0,
+      "reward": 1.3822837614899002,
+      "length": 47.615,
+      "truncated": 0.0,
+      "refused": 0.0,
+      "blinds_beaten_sem": 0.2759943193647435,
+      "max_ante": 6.0,
+      "seconds": 17.20909450000181
+    }
+  }
+}
