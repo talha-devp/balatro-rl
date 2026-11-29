@@ -1,0 +1,15 @@
+{
+  "model": "runs/dqn/local-5M-seed0/final_model.pt",
+  "model_timesteps": 5000000,
+  "episodes": 200,
+  "ante_mean": 1.52,
+  "ante_std": 0.8385198732823494,
+  "ante_max": 5.0,
+  "blinds_mean": 2.795,
+  "blinds_std": 2.5838646992285796,
+  "blinds_sem": 0.18270682504930677,
+  "win_rate": 0.0,
+  "reward_mean": 0.5886738696338399,
+  "length_mean": 113.29,
+  "seconds": 0.8022103000002971
+}
