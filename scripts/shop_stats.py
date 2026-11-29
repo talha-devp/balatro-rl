@@ -1,0 +1,128 @@
+"""Play the test seeds with several agents and report what they do in the shop.
+
+    uv run python scripts/shop_stats.py --episodes 200 --out results/shop_stats.json \
+        --agent random --agent smart \
+        --agent ppo=runs/ppo/local-test-seed0/final_model.zip \
+        --agent dqn=runs/dqn/local-5M-seed0/best_model.pt \
+        --agent approxq=runs/approxq/local-5k-seed0
+
+Per agent, mean over the episodes: blinds beaten, ante reached, shop visits, jokers bought
+(jokers gained in the shop or from packs), money spent in the shop, rerolls, jokers sold,
+booster packs opened, vouchers redeemed, jokers held at the end, and the most bought jokers.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from approxq_agent import load_agent  # noqa: E402  (also puts the Jackdaw examples on sys.path)
+
+import balatro_sb3 as demo  # noqa: E402
+from evaluate_agents import smart_chooser  # noqa: E402
+from jackdaw.engine.actions import GamePhase  # noqa: E402
+
+REWARD = "shaped:loss=0,score_progress=0.1,blind_beaten=0.5,boss_beaten=0.3"
+TYPE = {5: "rerolls", 9: "jokers_sold", 12: "vouchers", 13: "packs_opened"}
+
+
+def make_chooser(spec: str):
+    name, _, path = spec.partition("=")
+    if name == "random":
+        return demo.random_chooser(0)
+    if name == "smart":
+        return smart_chooser()
+    if name.startswith("ppo"):
+        from sb3_contrib import MaskablePPO
+        return demo.model_chooser(MaskablePPO.load(path, device="cpu"), deterministic=True)
+    if name.startswith("dqn"):
+        import torch
+        from eval_dqn import load
+        q, keys, _ = load(Path(path))
+
+        def choose(envs, obs, masks):
+            n = obs["global"].shape[0]
+            x = np.concatenate([obs[k].reshape(n, -1) for k in keys], axis=1).astype(np.float32)
+            x = np.sign(x) * np.log1p(np.abs(x))
+            with torch.no_grad():
+                qv = q(torch.from_numpy(x)).numpy()
+            qv[~masks] = -np.inf
+            return [int(a) for a in qv.argmax(axis=1)]
+        return choose
+    if name.startswith("approxq"):
+        run, _, which = path.partition(":")
+        return load_agent(Path(run), which or "best").chooser()
+    raise SystemExit(f"unknown agent {spec!r}")
+
+
+def play(choose, seed: int) -> dict:
+    env = demo.make_env(reward=REWARD)
+    obs, _ = env.reset(seed=seed)
+    s = Counter()
+    bought = Counter()
+    was_shop, done, info = False, False, {}
+    while not done:
+        g = env.game
+        in_shop = g.phase == GamePhase.SHOP
+        if in_shop and not was_shop:
+            s["shop_visits"] += 1
+        was_shop = in_shop
+        before_jokers = Counter(j.key for j in g.jokers)
+        before_dollars = g.dollars
+        batch = {k: v[None] for k, v in obs.items()}
+        action = int(choose([env], batch, env.action_masks()[None])[0])
+        t = env._action_table[action].action_type
+        if t in TYPE and in_shop:
+            s[TYPE[t]] += 1
+        obs, _, term, trunc, info = env.step(action)
+        done = term or trunc
+        g = env.game
+        if in_shop or g.phase in (GamePhase.SHOP,):
+            s["money_spent"] += max(0, before_dollars - g.dollars) if in_shop else 0
+        gained = Counter(j.key for j in g.jokers) - before_jokers
+        if gained and t != 9:
+            s["jokers_bought"] += sum(gained.values())
+            bought.update(gained)
+    s["jokers_at_end"] = len(env.game.jokers)
+    s["blinds_beaten"] = info.get("balatro/rounds_beaten", 0)
+    s["ante_reached"] = info.get("balatro/ante_reached", 1)
+    return {"stats": dict(s), "bought": dict(bought)}
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--agent", action="append", required=True, help="random | smart | ppo=<zip> | dqn=<pt> | approxq=<run dir>[:final]")
+    p.add_argument("--episodes", type=int, default=200)
+    p.add_argument("--out", default=None)
+    args = p.parse_args()
+
+    keys = ["blinds_beaten", "ante_reached", "shop_visits", "jokers_bought", "money_spent", "rerolls",
+            "jokers_sold", "packs_opened", "vouchers", "jokers_at_end"]
+    seeds = [demo.EVAL_SEED_BASE + k for k in range(args.episodes)]
+    report = {}
+    print(f"{'agent':10s} " + " ".join(f"{k[:12]:>12s}" for k in keys))
+    for spec in args.agent:
+        choose = make_chooser(spec)
+        runs = [play(choose, s) for s in seeds]
+        table = {k: np.array([r["stats"].get(k, 0) for r in runs], float) for k in keys}
+        bought = sum((Counter(r["bought"]) for r in runs), Counter())
+        label = spec.split("=")[0]
+        report[label] = {"spec": spec, "episodes": len(runs),
+                         **{k: {"mean": float(v.mean()), "std": float(v.std(ddof=1))} for k, v in table.items()},
+                         "top_jokers": bought.most_common(10)}
+        print(f"{label:10s} " + " ".join(f"{table[k].mean():12.2f}" for k in keys), flush=True)
+    for label, r in report.items():
+        print(f"{label}: top jokers {r['top_jokers'][:5]}")
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps(report, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()

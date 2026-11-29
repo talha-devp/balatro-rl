@@ -1,0 +1,404 @@
+{
+  "random": {
+    "spec": "random",
+    "episodes": 200,
+    "blinds_beaten": {
+      "mean": 0.005,
+      "std": 0.07071067811865478
+    },
+    "ante_reached": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "shop_visits": {
+      "mean": 0.015,
+      "std": 0.2121320343559643
+    },
+    "jokers_bought": {
+      "mean": 0.015,
+      "std": 0.1577957461005752
+    },
+    "money_spent": {
+      "mean": 0.065,
+      "std": 0.9192388155425116
+    },
+    "rerolls": {
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "jokers_sold": {
+      "mean": 0.005,
+      "std": 0.07071067811865478
+    },
+    "packs_opened": {
+      "mean": 0.01,
+      "std": 0.14142135623730956
+    },
+    "vouchers": {
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "jokers_at_end": {
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "top_jokers": [
+      [
+        "j_wee",
+        1
+      ],
+      [
+        "j_mime",
+        1
+      ],
+      [
+        "j_odd_todd",
+        1
+      ]
+    ]
+  },
+  "smart": {
+    "spec": "smart",
+    "episodes": 200,
+    "blinds_beaten": {
+      "mean": 5.04,
+      "std": 3.9031490958355164
+    },
+    "ante_reached": {
+      "mean": 2.205,
+      "std": 1.2208305106272501
+    },
+    "shop_visits": {
+      "mean": 6.57,
+      "std": 6.561276686651309
+    },
+    "jokers_bought": {
+      "mean": 3.27,
+      "std": 1.6433511539154912
+    },
+    "money_spent": {
+      "mean": 33.355,
+      "std": 28.5737866130311
+    },
+    "rerolls": {
+      "mean": 0.765,
+      "std": 1.4141336108539155
+    },
+    "jokers_sold": {
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "packs_opened": {
+      "mean": 1.53,
+      "std": 3.181147354723184
+    },
+    "vouchers": {
+      "mean": 0.92,
+      "std": 1.2333718134247895
+    },
+    "jokers_at_end": {
+      "mean": 3.205,
+      "std": 1.611196690000742
+    },
+    "top_jokers": [
+      [
+        "j_faceless",
+        19
+      ],
+      [
+        "j_red_card",
+        18
+      ],
+      [
+        "j_crazy",
+        15
+      ],
+      [
+        "j_abstract",
+        14
+      ],
+      [
+        "j_delayed_grat",
+        14
+      ],
+      [
+        "j_mad",
+        14
+      ],
+      [
+        "j_zany",
+        13
+      ],
+      [
+        "j_chaos",
+        13
+      ],
+      [
+        "j_blue_joker",
+        13
+      ],
+      [
+        "j_business",
+        12
+      ]
+    ]
+  },
+  "ppo": {
+    "spec": "ppo=runs/ppo/local-test-seed0/final_model.zip",
+    "episodes": 200,
+    "blinds_beaten": {
+      "mean": 3.415,
+      "std": 3.2411882863446375
+    },
+    "ante_reached": {
+      "mean": 1.74,
+      "std": 1.066813222762685
+    },
+    "shop_visits": {
+      "mean": 3.845,
+      "std": 3.368636752135676
+    },
+    "jokers_bought": {
+      "mean": 2.655,
+      "std": 1.8609920626607819
+    },
+    "money_spent": {
+      "mean": 22.58,
+      "std": 22.76366672162166
+    },
+    "rerolls": {
+      "mean": 1.385,
+      "std": 2.8402659299375155
+    },
+    "jokers_sold": {
+      "mean": 0.24,
+      "std": 0.45101783271522167
+    },
+    "packs_opened": {
+      "mean": 0.43,
+      "std": 0.5716062178997955
+    },
+    "vouchers": {
+      "mean": 0.005,
+      "std": 0.07071067811865477
+    },
+    "jokers_at_end": {
+      "mean": 2.345,
+      "std": 1.7496517959397453
+    },
+    "top_jokers": [
+      [
+        "j_runner",
+        12
+      ],
+      [
+        "j_8_ball",
+        11
+      ],
+      [
+        "j_blue_joker",
+        11
+      ],
+      [
+        "j_delayed_grat",
+        10
+      ],
+      [
+        "j_splash",
+        10
+      ],
+      [
+        "j_wrathful_joker",
+        10
+      ],
+      [
+        "j_crazy",
+        10
+      ],
+      [
+        "j_egg",
+        10
+      ],
+      [
+        "j_joker",
+        9
+      ],
+      [
+        "j_red_card",
+        9
+      ]
+    ]
+  },
+  "dqn": {
+    "spec": "dqn=runs/dqn/local-5M-seed0/best_model.pt",
+    "episodes": 200,
+    "blinds_beaten": {
+      "mean": 3.275,
+      "std": 2.9500660072676643
+    },
+    "ante_reached": {
+      "mean": 1.65,
+      "std": 0.9550184822858339
+    },
+    "shop_visits": {
+      "mean": 3.995,
+      "std": 3.1343413147560897
+    },
+    "jokers_bought": {
+      "mean": 3.205,
+      "std": 2.2266036511008145
+    },
+    "money_spent": {
+      "mean": 20.825,
+      "std": 19.292365115734096
+    },
+    "rerolls": {
+      "mean": 0.945,
+      "std": 2.1830721518311074
+    },
+    "jokers_sold": {
+      "mean": 0.345,
+      "std": 0.6543054163687224
+    },
+    "packs_opened": {
+      "mean": 0.72,
+      "std": 0.5859322340634392
+    },
+    "vouchers": {
+      "mean": 0.005,
+      "std": 0.07071067811865475
+    },
+    "jokers_at_end": {
+      "mean": 2.54,
+      "std": 1.744596827479708
+    },
+    "top_jokers": [
+      [
+        "j_swashbuckler",
+        16
+      ],
+      [
+        "j_crazy",
+        15
+      ],
+      [
+        "j_splash",
+        15
+      ],
+      [
+        "j_jolly",
+        14
+      ],
+      [
+        "j_greedy_joker",
+        13
+      ],
+      [
+        "j_walkie_talkie",
+        13
+      ],
+      [
+        "j_drunkard",
+        13
+      ],
+      [
+        "j_wily",
+        13
+      ],
+      [
+        "j_egg",
+        13
+      ],
+      [
+        "j_superposition",
+        12
+      ]
+    ]
+  },
+  "approxq": {
+    "spec": "approxq=runs/approxq/local-5k-seed0",
+    "episodes": 200,
+    "blinds_beaten": {
+      "mean": 5.52,
+      "std": 3.4407548546575137
+    },
+    "ante_reached": {
+      "mean": 2.375,
+      "std": 1.1001941354499178
+    },
+    "shop_visits": {
+      "mean": 7.04,
+      "std": 5.816144572518999
+    },
+    "jokers_bought": {
+      "mean": 3.605,
+      "std": 1.4764397623537833
+    },
+    "money_spent": {
+      "mean": 35.535,
+      "std": 25.711753075804765
+    },
+    "rerolls": {
+      "mean": 0.99,
+      "std": 1.7593683197165142
+    },
+    "jokers_sold": {
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "packs_opened": {
+      "mean": 1.52,
+      "std": 2.895083338643025
+    },
+    "vouchers": {
+      "mean": 0.975,
+      "std": 1.2048374022369763
+    },
+    "jokers_at_end": {
+      "mean": 3.495,
+      "std": 1.4035042289223838
+    },
+    "top_jokers": [
+      [
+        "j_chaos",
+        18
+      ],
+      [
+        "j_faceless",
+        18
+      ],
+      [
+        "j_red_card",
+        17
+      ],
+      [
+        "j_blue_joker",
+        17
+      ],
+      [
+        "j_crazy",
+        16
+      ],
+      [
+        "j_devious",
+        15
+      ],
+      [
+        "j_sly",
+        15
+      ],
+      [
+        "j_delayed_grat",
+        14
+      ],
+      [
+        "j_clever",
+        13
+      ],
+      [
+        "j_green_joker",
+        13
+      ]
+    ]
+  }
+}
