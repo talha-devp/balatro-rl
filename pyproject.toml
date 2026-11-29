@@ -21,7 +21,10 @@ dependencies = [
 package = false
 
 [tool.uv.sources]
-jackdaw = { url = "https://github.com/TylerFlar/jackdaw-balatro/releases/download/v0.4.0/jackdaw-0.4.0-cp312-abi3-win_amd64.whl" }
+jackdaw = [
+    { url = "https://github.com/TylerFlar/jackdaw-balatro/releases/download/v0.4.0/jackdaw-0.4.0-cp312-abi3-win_amd64.whl", marker = "sys_platform == 'win32'" },
+    { url = "https://github.com/TylerFlar/jackdaw-balatro/releases/download/v0.4.0/jackdaw-0.4.0-cp312-abi3-manylinux_2_28_x86_64.whl", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
+]
 torch = { index = "pytorch-cpu" }
 
 [[tool.uv.index]]
