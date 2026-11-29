@@ -1,0 +1,88 @@
+{
+  "approxq_shopsim": {
+    "spec": "approxq_shopsim=runs/approxq/shopsim-warm-seed0:best",
+    "episodes": 200,
+    "blinds_beaten": {
+      "mean": 8.375,
+      "std": 4.927043106046893
+    },
+    "ante_reached": {
+      "mean": 3.245,
+      "std": 1.5771531505537146
+    },
+    "shop_visits": {
+      "mean": 8.37,
+      "std": 4.911590230563298
+    },
+    "jokers_bought": {
+      "mean": 4.005,
+      "std": 1.8498879498866083
+    },
+    "money_spent": {
+      "mean": 56.76,
+      "std": 44.566052835388426
+    },
+    "rerolls": {
+      "mean": 0.255,
+      "std": 0.9771124519309908
+    },
+    "jokers_sold": {
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "packs_opened": {
+      "mean": 3.255,
+      "std": 4.808908713531104
+    },
+    "vouchers": {
+      "mean": 1.985,
+      "std": 1.693847868911218
+    },
+    "jokers_at_end": {
+      "mean": 3.685,
+      "std": 1.6581684513538806
+    },
+    "top_jokers": [
+      [
+        "j_gluttenous_joker",
+        20
+      ],
+      [
+        "j_devious",
+        19
+      ],
+      [
+        "j_abstract",
+        18
+      ],
+      [
+        "j_popcorn",
+        17
+      ],
+      [
+        "j_blue_joker",
+        17
+      ],
+      [
+        "j_ride_the_bus",
+        16
+      ],
+      [
+        "j_wily",
+        16
+      ],
+      [
+        "j_crazy",
+        15
+      ],
+      [
+        "j_wrathful_joker",
+        14
+      ],
+      [
+        "j_gros_michel",
+        13
+      ]
+    ]
+  }
+}
