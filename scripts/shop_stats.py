@@ -151,7 +151,8 @@ def main() -> None:
         label = spec.split("=")[0]
         report[label] = {"spec": spec, "episodes": len(runs),
                          **{k: {"mean": float(v.mean()), "std": float(v.std(ddof=1))} for k, v in table.items()},
-                         "top_jokers": bought.most_common(10)}
+                         "top_jokers": bought.most_common(10),
+                         "per_seed_blinds": [int(r["stats"].get("blinds_beaten", 0)) for r in runs]}
         print(f"{label:10s} " + " ".join(f"{table[k].mean():12.2f}" for k in keys), flush=True)
     for label, r in report.items():
         print(f"{label}: top jokers {r['top_jokers'][:5]}")
