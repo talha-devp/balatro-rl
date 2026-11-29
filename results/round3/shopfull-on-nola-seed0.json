@@ -1,0 +1,88 @@
+{
+  "approxq_shopfull": {
+    "spec": "approxq_shopfull=runs/approxq/shopfull-on-nola-seed0:best",
+    "episodes": 200,
+    "blinds_beaten": {
+      "mean": 7.18,
+      "std": 4.243540761080866
+    },
+    "ante_reached": {
+      "mean": 2.87,
+      "std": 1.3573177806943166
+    },
+    "shop_visits": {
+      "mean": 7.18,
+      "std": 4.243540761080866
+    },
+    "jokers_bought": {
+      "mean": 4.025,
+      "std": 1.7549284513468728
+    },
+    "money_spent": {
+      "mean": 44.035,
+      "std": 36.2836920190416
+    },
+    "rerolls": {
+      "mean": 1.975,
+      "std": 3.4618342655898564
+    },
+    "jokers_sold": {
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "packs_opened": {
+      "mean": 0.11,
+      "std": 0.6243790885601116
+    },
+    "vouchers": {
+      "mean": 0.995,
+      "std": 1.2009104586305512
+    },
+    "jokers_at_end": {
+      "mean": 3.81,
+      "std": 1.6146004686506301
+    },
+    "top_jokers": [
+      [
+        "j_ride_the_bus",
+        18
+      ],
+      [
+        "j_8_ball",
+        18
+      ],
+      [
+        "j_golden",
+        15
+      ],
+      [
+        "j_blue_joker",
+        15
+      ],
+      [
+        "j_popcorn",
+        14
+      ],
+      [
+        "j_greedy_joker",
+        13
+      ],
+      [
+        "j_abstract",
+        13
+      ],
+      [
+        "j_gluttenous_joker",
+        13
+      ],
+      [
+        "j_reserved_parking",
+        13
+      ],
+      [
+        "j_raised_fist",
+        12
+      ]
+    ]
+  }
+}
