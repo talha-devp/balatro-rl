@@ -1,0 +1,88 @@
+{
+  "approxq_s1ps": {
+    "spec": "approxq_s1ps=runs/approxq/s1-preview-shaped:best",
+    "episodes": 200,
+    "blinds_beaten": {
+      "mean": 6.805,
+      "std": 4.812773518951792
+    },
+    "ante_reached": {
+      "mean": 2.725,
+      "std": 1.4968560015737107
+    },
+    "shop_visits": {
+      "mean": 6.8,
+      "std": 4.795307589130426
+    },
+    "jokers_bought": {
+      "mean": 3.555,
+      "std": 1.6463680142030683
+    },
+    "money_spent": {
+      "mean": 42.52,
+      "std": 39.73264419939072
+    },
+    "rerolls": {
+      "mean": 0.875,
+      "std": 1.920368212180091
+    },
+    "jokers_sold": {
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "packs_opened": {
+      "mean": 2.435,
+      "std": 5.090712303675583
+    },
+    "vouchers": {
+      "mean": 1.32,
+      "std": 1.6312279186591507
+    },
+    "jokers_at_end": {
+      "mean": 3.41,
+      "std": 1.5308880071554096
+    },
+    "top_jokers": [
+      [
+        "j_devious",
+        18
+      ],
+      [
+        "j_delayed_grat",
+        18
+      ],
+      [
+        "j_blue_joker",
+        18
+      ],
+      [
+        "j_crazy",
+        17
+      ],
+      [
+        "j_faceless",
+        16
+      ],
+      [
+        "j_clever",
+        16
+      ],
+      [
+        "j_red_card",
+        15
+      ],
+      [
+        "j_8_ball",
+        14
+      ],
+      [
+        "j_zany",
+        14
+      ],
+      [
+        "j_ice_cream",
+        14
+      ]
+    ]
+  }
+}

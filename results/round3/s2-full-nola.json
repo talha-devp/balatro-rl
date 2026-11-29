@@ -1,0 +1,88 @@
+{
+  "approxq_nola": {
+    "spec": "approxq_nola=runs/approxq/s2-full-nola:best",
+    "episodes": 200,
+    "blinds_beaten": {
+      "mean": 8.235,
+      "std": 4.438272899637684
+    },
+    "ante_reached": {
+      "mean": 3.185,
+      "std": 1.3748549489503488
+    },
+    "shop_visits": {
+      "mean": 8.23,
+      "std": 4.414127616309402
+    },
+    "jokers_bought": {
+      "mean": 4.24,
+      "std": 1.208179826210615
+    },
+    "money_spent": {
+      "mean": 54.08,
+      "std": 38.487269970065995
+    },
+    "rerolls": {
+      "mean": 1.065,
+      "std": 2.3936211292835723
+    },
+    "jokers_sold": {
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "packs_opened": {
+      "mean": 2.915,
+      "std": 4.618922735463423
+    },
+    "vouchers": {
+      "mean": 1.805,
+      "std": 1.571407524495222
+    },
+    "jokers_at_end": {
+      "mean": 4.08,
+      "std": 1.191932681651082
+    },
+    "top_jokers": [
+      [
+        "j_clever",
+        22
+      ],
+      [
+        "j_crazy",
+        22
+      ],
+      [
+        "j_faceless",
+        21
+      ],
+      [
+        "j_devious",
+        20
+      ],
+      [
+        "j_abstract",
+        18
+      ],
+      [
+        "j_red_card",
+        18
+      ],
+      [
+        "j_swashbuckler",
+        17
+      ],
+      [
+        "j_delayed_grat",
+        16
+      ],
+      [
+        "j_sly",
+        16
+      ],
+      [
+        "j_blue_joker",
+        16
+      ]
+    ]
+  }
+}
