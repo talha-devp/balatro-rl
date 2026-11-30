@@ -52,6 +52,10 @@ def parse_args(argv=None):
                    help="jokers: buy/sell jokers, reroll, leave; full: also planets, booster packs, vouchers")
     p.add_argument("--init-from", default=None, help="run dir whose weights_best.json initialises the learners")
     p.add_argument("--freeze-hand", action="store_true", help="keep the hand weights fixed (greedy, no updates)")
+    p.add_argument("--sim-greedy", type=float, default=None,
+                   help="model-based joker buying with this sim_gain threshold (needs --sim-jokers)")
+    p.add_argument("--sim-replace", type=float, default=None,
+                   help="model-based joker replacement threshold when slots are full (needs --sim-greedy)")
     p.add_argument("--sim-jokers", type=int, default=0,
                    help="sampled hands for the simulation-based joker value feature (0 = off)")
     p.add_argument("--shaping", type=float, default=0.0, help="lambda of the potential Phi = lambda*phi; 0 = off")
@@ -99,6 +103,7 @@ def main(argv=None):
             w_shop[:] = [init["shop"].get(n, 0.0) for n in SHOP_FEATURES]
     agent = HybridAgent(w_hand, w_shop, rng, scorer=args.scorer, full_actions=args.full_actions,
                         lookahead=args.lookahead, shop_scope=args.shop_scope, sim_jokers=args.sim_jokers)
+    agent.sim_greedy, agent.sim_replace = args.sim_greedy, args.sim_replace
     env = BalatroGymnasiumEnv(adapter_factory=DirectAdapter, reward_fn=make_reward(args.reward),
                               max_steps=args.max_steps, seed_prefix=f"TRAIN{args.seed}")
 

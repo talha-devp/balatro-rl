@@ -527,6 +527,8 @@ def load_agent(run_dir: Path, which: str = "best") -> HybridAgent:
     w_shop = np.array([weights["shop"].get(n, 0.0) for n in SHOP_FEATURES]) if weights.get("shop") else None
     config_path = Path(run_dir) / "config.json"
     config = json.loads(config_path.read_text()) if config_path.exists() else {}
-    return HybridAgent(w_hand, w_shop, scorer=config.get("scorer", "estimate"),
+    agent = HybridAgent(w_hand, w_shop, scorer=config.get("scorer", "estimate"),
                        full_actions=config.get("full_actions", False), lookahead=config.get("lookahead", 0),
                        shop_scope=config.get("shop_scope", "jokers"), sim_jokers=config.get("sim_jokers", 0))
+    agent.sim_greedy, agent.sim_replace = config.get("sim_greedy"), config.get("sim_replace")
+    return agent
