@@ -105,6 +105,10 @@
     <img src="assets/learning_curves.png" alt="Learning curves">
     <figcaption>Validation performance during training (greedy policy, 64 games), mean ± 1 std over seeds.</figcaption>
   </figure>
+  <figure>
+    <img src="assets/survival.png" alt="Share of runs that beat at least b blinds">
+    <figcaption>Share of the 200 test runs that beat at least b blinds (three blinds per ante). Our agent reaches ante 5 in more than half of the runs and sometimes wins the whole game.</figcaption>
+  </figure>
   <p class="note">Why do PPO and DQN plateau? The simulator lists at most 200 of the 218 possible card selections and
   samples them anew every step, so the same action index means different cards in different states, and the best
   play can be missing from the list. Our agents score every legal selection by its features instead.</p>
