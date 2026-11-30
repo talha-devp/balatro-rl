@@ -66,7 +66,7 @@
   a reward equal to the metric, action features instead of action indices, sampled lookahead for discards and
   off-policy exploration guided by the heuristic make Q-learning reach about 8 blinds, against 5.0 for the heuristic
   and 3–4 for PPO and DQN. Using the simulator as a model to value jokers in the shop raises our agent to
-  <b>11.8 blinds</b> on average; more than half of its runs reach ante 5.</p>
+  <b>11.6 ± 0.7 blinds</b> on average over 5 training seeds, on 200 unseen games where the rule-based agent beats 5.1.</p>
 </section>
 
 <section>
@@ -96,7 +96,8 @@
     <tr><td>Linear Q-learning (5 seeds)</td><td class="num">7.91 ± 0.24</td><td class="num">3.05</td></tr>
     <tr><td>Neural Q-learning (3 seeds)</td><td class="num">8.17 ± 0.38</td><td class="num">3.14</td></tr>
     <tr><td>Linear Q + lookahead + model-based joker buying</td><td class="num">11.20</td><td class="num">4.08</td></tr>
-    <tr class="best"><td>… + joker replacement (our best agent)</td><td class="num">11.84</td><td class="num">4.29</td></tr>
+    <tr><td>… + joker replacement (development games)</td><td class="num">11.84</td><td class="num">4.29</td></tr>
+    <tr class="best"><td>Our best agent on 200 unseen games (5 seeds; rule-based: 5.13)</td><td class="num">11.60 ± 0.71</td><td class="num">4.23</td></tr>
   </table>
   <figure>
     <img src="assets/learning_curves.png" alt="Learning curves">

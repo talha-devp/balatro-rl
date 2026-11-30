@@ -1,18 +1,18 @@
 [
  {
-  "file": "approxq-10000000.json",
-  "label": "Approx. Q-learning + lookahead \u2014 seed 10000000 (19 blinds)",
-  "blinds": 19
+  "file": "best-10000000.json",
+  "label": "Our agent (Q-learning + model-based shop) \u2014 seed 10000000 (16 blinds)",
+  "blinds": 16
  },
  {
-  "file": "approxq-10000011.json",
-  "label": "Approx. Q-learning + lookahead \u2014 seed 10000011 (15 blinds)",
-  "blinds": 15
- },
- {
-  "file": "approxq-10000003.json",
-  "label": "Approx. Q-learning + lookahead \u2014 seed 10000003 (7 blinds)",
+  "file": "best-10000003.json",
+  "label": "Our agent (Q-learning + model-based shop) \u2014 seed 10000003 (7 blinds)",
   "blinds": 7
+ },
+ {
+  "file": "best-10000011.json",
+  "label": "Our agent (Q-learning + model-based shop) \u2014 seed 10000011 (2 blinds)",
+  "blinds": 2
  },
  {
   "file": "smart-10000000.json",
