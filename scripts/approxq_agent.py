@@ -35,7 +35,7 @@ from jackdaw.env import FactoredAction  # noqa: E402
 from jackdaw.env.game_interface import game_state  # noqa: E402
 
 PLAY, DISCARD, REROLL, NEXT_ROUND, BUY, SELL_JOKER = 0, 1, 5, 6, 8, 9
-REDEEM_VOUCHER, OPEN_BOOSTER = 12, 13
+REDEEM_VOUCHER, OPEN_BOOSTER, PICK_PACK_CARD = 12, 13, 14
 #: Vouchers the Balatro wiki recommends early (more hands/discards, shop size, prices, planets).
 GOOD_VOUCHERS = {"v_grabber", "v_nacho_tong", "v_wasteful", "v_recyclomancy", "v_overstock_norm",
                  "v_clearance_sale", "v_telescope", "v_planet_merchant", "v_reroll_surplus"}
@@ -397,6 +397,29 @@ class HybridAgent:
         self.smart = smart_chooser()
         self.sim_greedy = None   # threshold on sim_gain; see sim_greedy_shop
         self.sim_replace = None  # threshold on the gain of selling an owned joker for a shop joker
+        self.sim_packs = False   # also pick pack cards with the model (sim_pack_pick)
+
+    def sim_pack_pick(self, env, smart_action):
+        """In a booster pack: take the joker with the largest simulated gain (Buffoon packs) or the
+        planet of the most played hand type (Celestial packs). None keeps the smart agent's pick."""
+        game, table = env.game, env._action_table
+        picks = [i for i in np.flatnonzero(env.action_masks()) if table[i].action_type == PICK_PACK_CARD]
+        if not picks:
+            return None
+        cards = game.pack_cards
+        jokers = [i for i in picks if table[i].entity_target < len(cards)
+                  and _card_set(cards[table[i].entity_target]) == "Joker"]
+        if jokers and len(game.jokers) < game_state(game).joker_slots:
+            gains = self.sim.gains(game, sorted({cards[table[i].entity_target].key for i in jokers}))
+            best = max(jokers, key=lambda i: gains.get(cards[table[i].entity_target].key, 0.0))
+            if gains.get(cards[table[best].entity_target].key, 0.0) > self.sim_greedy:
+                return int(best)
+        focus = focus_hand(game.hand_levels)
+        planets = [i for i in picks if table[i].entity_target < len(cards)
+                   and PLANET_HAND.get(cards[table[i].entity_target].key) == focus]
+        if focus and planets:
+            return int(planets[0])
+        return None
 
     def sim_greedy_shop(self, env, smart_action):
         """Model-based joker buying (one-step lookahead with the simulator as the model).
@@ -475,6 +498,11 @@ class HybridAgent:
             return None, ("hand", legal, hand_features(game, actions, self.scorer, self.lookahead))
         if self.sim_greedy is not None and game.phase == GamePhase.SHOP:
             choice = self.sim_greedy_shop(env, smart_action)
+            if choice is not None:
+                return choice, None
+        if self.sim_greedy is not None and self.sim_packs and game.phase == GamePhase.PACK_OPENING \
+                and table[smart_action].action_type == PICK_PACK_CARD:
+            choice = self.sim_pack_pick(env, smart_action)
             if choice is not None:
                 return choice, None
         if self.w["shop"] is not None and game.phase == GamePhase.SHOP and \
