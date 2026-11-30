@@ -87,13 +87,15 @@ def make_chooser(spec: str):
         parts = path.split(":")
         run, thr, samples = parts[0], (parts[1:2] or ["0.1"])[0], (parts[2:3] or ["6"])[0]
         replace = parts[3] if len(parts) > 3 and parts[3] else None
-        hand_samples = int(parts[4]) if len(parts) > 4 else None   # override the hand lookahead samples
+        hand_samples = int(parts[4]) if len(parts) > 4 and parts[4] else None   # override the hand lookahead samples
+        packs = len(parts) > 5 and parts[5] == "packs"
         from joker_sim import RoundModel
         # a neural Q run (runs/neuralq/...) supplies the hand policy through the network
         agent = load_neural_agent(run) if "neuralq" in run else load_agent(Path(run), "best")
         agent.sim = agent.sim or RoundModel(int(samples))
         agent.sim_greedy = float(thr)
         agent.sim_replace = float(replace) if replace else None
+        agent.sim_packs = packs
         if hand_samples:
             from lookahead import Lookahead
             agent.lookahead = Lookahead(hand_samples, np.random.default_rng(12345))
