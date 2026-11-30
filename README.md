@@ -59,8 +59,7 @@ done
 
 Without `--lookahead 6` it trains the variant without lookahead. Other options used in the ablations:
 `--scorer estimate` (heuristic score estimate instead of the engine), `--reward shaped:...` (Jackdaw's shaped reward),
-no `--full-actions` (only the environment's sampled action table), `--alpha`, `--alpha-decay`,
-`--learn-shop --shop-scope jokers|full` (learn shop decisions), `--shaping 0.3` (potential-based shaping).
+no `--full-actions` (only the environment's sampled action table).
 
 **Neural Q-learning (Method B)**, 3 seeds:
 
