@@ -396,6 +396,7 @@ class HybridAgent:
         self.rng = rng if rng is not None else np.random.default_rng(0)
         self.smart = smart_chooser()
         self.sim_greedy = None   # threshold on sim_gain; see sim_greedy_shop
+        self.sim_replace = None  # threshold on the gain of selling an owned joker for a shop joker
 
     def sim_greedy_shop(self, env, smart_action):
         """Model-based joker buying (one-step lookahead with the simulator as the model).
@@ -411,8 +412,24 @@ class HybridAgent:
             return None
         mask = env.action_masks()
         buys = [i for i in np.flatnonzero(mask) if is_joker_buy(game, table[i])]
-        if len(game.jokers) >= game_state(game).joker_slots or not buys:
+        if not buys:
             return None
+        if len(game.jokers) >= game_state(game).joker_slots:
+            # slots full: sell the owned joker whose replacement by a shop joker gains the most
+            if self.sim_replace is None:
+                return None
+            offers = {game.shop_jokers[table[i].entity_target].key: game.shop_jokers[table[i].entity_target].cost
+                      for i in buys}
+            options = []
+            for gain, k, c in self.sim.replacements(game, sorted(offers)):
+                if gain > self.sim_replace and game.dollars + game.jokers[k].sell_cost >= offers[c]:
+                    options.append((gain, k))
+            if not options:
+                return None
+            _, k = max(options)
+            sells = [i for i in np.flatnonzero(mask)
+                     if table[i].action_type == SELL_JOKER and table[i].entity_target == k]
+            return int(sells[0]) if sells else None
         keys = {game.shop_jokers[table[i].entity_target].key for i in buys}
         gains = self.sim.gains(game, sorted(keys))
         best = max(buys, key=lambda i: gains.get(game.shop_jokers[table[i].entity_target].key, 0.0))
