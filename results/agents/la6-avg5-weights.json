@@ -1,0 +1,23 @@
+{
+  "hand": {
+    "play.bias": 1.5944851714660089,
+    "play.cover": 1.1462839492025823,
+    "play.beats_blind": 0.484138267041636,
+    "play.hand_strength": 0.03874888063799142,
+    "play.n_cards": 0.9979145448858994,
+    "play.last_hand_short": -2.756589531476068,
+    "play.hands_left": 1.3809025734978084,
+    "disc.bias": 0.8582507021747317,
+    "disc.n_cards": 0.36188782888349025,
+    "disc.best_cover": 0.34605386291205964,
+    "disc.breaks_best": -0.08027947107384462,
+    "disc.flush_draw": 0.2216302655042326,
+    "disc.straight_draw": 0.17191394119153355,
+    "disc.rank_group": 0.19559929014096414,
+    "disc.hands_left": 0.9632877844003843,
+    "disc.discards_left": 1.020646848097007,
+    "disc.mc_p_beat": 0.1320302602553058,
+    "disc.mc_cover": 0.6228671205665082
+  },
+  "shop": null
+}
