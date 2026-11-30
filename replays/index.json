@@ -1,47 +1,80 @@
 [
  {
+  "file": "win-30000121.json",
+  "label": "WIN - Our agent - seed 30000121 (30 blinds)",
+  "blinds": 30,
+  "won": true
+ },
+ {
+  "file": "win-30000188.json",
+  "label": "WIN - Our agent - seed 30000188 (26 blinds)",
+  "blinds": 26,
+  "won": true
+ },
+ {
+  "file": "win-30000050.json",
+  "label": "WIN - Our agent - seed 30000050 (24 blinds)",
+  "blinds": 24,
+  "won": true
+ },
+ {
+  "file": "win-30000136.json",
+  "label": "WIN - Our agent - seed 30000136 (24 blinds)",
+  "blinds": 24,
+  "won": true
+ },
+ {
   "file": "best-10000000.json",
-  "label": "Our agent (Q-learning + model-based shop) \u2014 seed 10000000 (16 blinds)",
-  "blinds": 16
+  "label": "Our agent (Q-learning + model-based shop) - seed 10000000 (16 blinds)",
+  "blinds": 16,
+  "won": false
  },
  {
   "file": "best-10000003.json",
-  "label": "Our agent (Q-learning + model-based shop) \u2014 seed 10000003 (7 blinds)",
-  "blinds": 7
+  "label": "Our agent (Q-learning + model-based shop) - seed 10000003 (7 blinds)",
+  "blinds": 7,
+  "won": false
  },
  {
   "file": "best-10000011.json",
-  "label": "Our agent (Q-learning + model-based shop) \u2014 seed 10000011 (2 blinds)",
-  "blinds": 2
+  "label": "Our agent (Q-learning + model-based shop) - seed 10000011 (2 blinds)",
+  "blinds": 2,
+  "won": false
  },
  {
   "file": "smart-10000000.json",
-  "label": "Rule-based (smart agent) \u2014 seed 10000000 (2 blinds)",
-  "blinds": 2
+  "label": "Rule-based (smart agent) - seed 10000000 (2 blinds)",
+  "blinds": 2,
+  "won": false
  },
  {
   "file": "smart-10000003.json",
-  "label": "Rule-based (smart agent) \u2014 seed 10000003 (2 blinds)",
-  "blinds": 2
+  "label": "Rule-based (smart agent) - seed 10000003 (2 blinds)",
+  "blinds": 2,
+  "won": false
  },
  {
   "file": "smart-10000011.json",
-  "label": "Rule-based (smart agent) \u2014 seed 10000011 (1 blinds)",
-  "blinds": 1
+  "label": "Rule-based (smart agent) - seed 10000011 (1 blinds)",
+  "blinds": 1,
+  "won": false
  },
  {
   "file": "random-10000000.json",
-  "label": "Random \u2014 seed 10000000 (0 blinds)",
-  "blinds": 0
+  "label": "Random - seed 10000000 (0 blinds)",
+  "blinds": 0,
+  "won": false
  },
  {
   "file": "random-10000003.json",
-  "label": "Random \u2014 seed 10000003 (0 blinds)",
-  "blinds": 0
+  "label": "Random - seed 10000003 (0 blinds)",
+  "blinds": 0,
+  "won": false
  },
  {
   "file": "random-10000011.json",
-  "label": "Random \u2014 seed 10000011 (0 blinds)",
-  "blinds": 0
+  "label": "Random - seed 10000011 (0 blinds)",
+  "blinds": 0,
+  "won": false
  }
 ]
