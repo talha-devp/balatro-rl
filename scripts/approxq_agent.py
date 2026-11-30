@@ -408,33 +408,49 @@ class HybridAgent:
         Returns a table index, or None to keep the smart agent's choice."""
         game, table = env.game, env._action_table
         fa = table[smart_action]
+        mask = env.action_masks()
+        visit = (game.ante, game.round)
+        if getattr(self, "_visit", None) != visit:
+            self._visit, self._bought_here, self._pending_buy = visit, set(), None
+        if self._pending_buy is not None:  # just sold a joker to make room: buy the planned one
+            target, self._pending_buy = self._pending_buy, None
+            for i in np.flatnonzero(mask):
+                if is_joker_buy(game, table[i]) and game.shop_jokers[table[i].entity_target].key == target:
+                    self._bought_here.add(target)
+                    return int(i)
         if not (fa.action_type in (REROLL, NEXT_ROUND) or is_joker_buy(game, fa)):
             return None
-        mask = env.action_masks()
         buys = [i for i in np.flatnonzero(mask) if is_joker_buy(game, table[i])]
-        if not buys:
-            return None
         if len(game.jokers) >= game_state(game).joker_slots:
-            # slots full: sell the owned joker whose replacement by a shop joker gains the most
+            # slots full (the env then offers no joker buys): sell the owned joker whose replacement
+            # by a shop joker gains the most; the buy becomes legal on the next step
             if self.sim_replace is None:
                 return None
-            offers = {game.shop_jokers[table[i].entity_target].key: game.shop_jokers[table[i].entity_target].cost
-                      for i in buys}
+            offers = {c.key: c.cost for c in game.shop_jokers if _card_set(c) == "Joker"}
+            if not offers:
+                return None
             options = []
             for gain, k, c in self.sim.replacements(game, sorted(offers)):
-                if gain > self.sim_replace and game.dollars + game.jokers[k].sell_cost >= offers[c]:
-                    options.append((gain, k))
+                if gain > self.sim_replace and game.jokers[k].key not in self._bought_here \
+                        and game.dollars + game.jokers[k].sell_cost >= offers[c]:
+                    options.append((gain, k, c))
             if not options:
                 return None
-            _, k = max(options)
+            _, k, c = max(options)
             sells = [i for i in np.flatnonzero(mask)
                      if table[i].action_type == SELL_JOKER and table[i].entity_target == k]
-            return int(sells[0]) if sells else None
+            if not sells:
+                return None
+            self._pending_buy = c
+            return int(sells[0])
+        if not buys:
+            return None
         keys = {game.shop_jokers[table[i].entity_target].key for i in buys}
         gains = self.sim.gains(game, sorted(keys))
         best = max(buys, key=lambda i: gains.get(game.shop_jokers[table[i].entity_target].key, 0.0))
         best_gain = gains.get(game.shop_jokers[table[best].entity_target].key, 0.0)
         if best_gain > self.sim_greedy:
+            self._bought_here.add(game.shop_jokers[table[best].entity_target].key)
             return int(best)
         if is_joker_buy(game, fa):  # the smart agent's joker adds (almost) nothing: leave instead
             leave = [i for i in np.flatnonzero(mask) if table[i].action_type == NEXT_ROUND]
