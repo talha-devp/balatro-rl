@@ -146,11 +146,14 @@ def main() -> None:
     p.add_argument("--agent", action="append", required=True, help="random | smart | ppo=<zip> | dqn=<pt> | approxq=<run dir>[:final]")
     p.add_argument("--episodes", type=int, default=200)
     p.add_argument("--out", default=None)
+    p.add_argument("--seed-base", type=int, default=None,
+                   help="first game seed (default: the test seeds, 10_000_000); 30_000_000 = final holdout set")
     args = p.parse_args()
 
     keys = ["blinds_beaten", "ante_reached", "shop_visits", "jokers_bought", "money_spent", "rerolls",
             "jokers_sold", "packs_opened", "vouchers", "jokers_at_end"]
-    seeds = [demo.EVAL_SEED_BASE + k for k in range(args.episodes)]
+    base = demo.EVAL_SEED_BASE if args.seed_base is None else args.seed_base
+    seeds = [base + k for k in range(args.episodes)]
     report = {}
     print(f"{'agent':10s} " + " ".join(f"{k[:12]:>12s}" for k in keys))
     for spec in args.agent:
