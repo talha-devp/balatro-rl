@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 GROUPS = {
     "Linear Q (Method A), no lookahead, 5 seeds": [f"approxq/s2-full-nola{s}" for s in ("", "-seed1", "-seed2", "-seed3", "-seed4")],
     "Linear Q (Method A), lookahead, 5 seeds": [f"approxq/s2-full-la6{s}" for s in ("", "-seed1", "-seed2", "-seed3", "-seed4")],
-    "Neural Q (Method B), lookahead, 3 seeds": [f"neuralq/nq-la6-seed{s}" for s in (0, 1, 2)],
+    "Neural Q (Method B), lookahead, 5 seeds": [f"neuralq/nq-la6-seed{s}" for s in (0, 1, 2, 3, 4)],
 }
 BASELINES = {"Heuristic agent": 5.04, "Random agent": 0.0}
 COLORS = ["#7fa7cf", "#1f4f8b", "#d1495b"]
