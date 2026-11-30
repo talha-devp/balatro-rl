@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning to Play Balatro</title>
+<meta name="description" content="Reinforcement learning agents for the card game Balatro: feature-based and neural Q-learning with sampled lookahead and model-based joker selection.">
+<style>
+  :root { --ink:#1d1d1f; --dim:#5f6368; --accent:#1f4f8b; --line:#e5e7eb; --bg:#ffffff; --soft:#f6f7f9; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, "Segoe UI", Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); line-height:1.6; }
+  .wrap { max-width:920px; margin:0 auto; padding:0 22px; }
+  header { text-align:center; padding:56px 0 24px; }
+  h1 { font-size:40px; line-height:1.15; margin:0 0 14px; letter-spacing:-.01em; }
+  .authors { font-size:18px; color:var(--accent); }
+  .affil { color:var(--dim); margin-top:4px; }
+  .links { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:22px 0 0; }
+  .links a { display:inline-flex; align-items:center; gap:6px; background:#222; color:#fff; text-decoration:none; padding:9px 18px; border-radius:999px; font-weight:600; font-size:15px; }
+  .links a:hover { background:#000; }
+  section { padding:26px 0; border-top:1px solid var(--line); }
+  h2 { font-size:26px; text-align:center; margin:0 0 16px; }
+  p { margin:0 0 12px; }
+  .teaser { margin:10px auto 0; }
+  .teaser img, figure img { width:100%; border-radius:12px; border:1px solid var(--line); }
+  figure { margin:18px 0; }
+  figcaption { color:var(--dim); font-size:14px; margin-top:6px; text-align:center; }
+  table { width:100%; border-collapse:collapse; font-size:15px; margin:10px 0; }
+  th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:left; }
+  th { background:var(--soft); }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  tr.best td { font-weight:700; background:#eef4fb; }
+  .steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+  .step { background:var(--soft); border-radius:12px; padding:14px; }
+  .step b { display:block; margin-bottom:4px; }
+  iframe { width:100%; height:760px; border:1px solid var(--line); border-radius:12px; }
+  .note { color:var(--dim); font-size:14px; }
+  footer { color:var(--dim); font-size:13px; text-align:center; padding:28px 0 40px; border-top:1px solid var(--line); }
+  code { background:var(--soft); padding:1px 5px; border-radius:4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Learning to Play Balatro:<br>Feature-Based and Neural Q-Learning with Sampled Lookahead</h1>
+  <div class="authors">[Group members]</div>
+  <div class="affil">CMP4501 Introduction to Artificial Intelligence · Bahçeşehir University · Fall 2026</div>
+  <div class="links">
+    <a href="report.pdf">Report (PDF)</a>
+    <a href="https://github.com/talha-devp/balatro-rl">Code</a>
+    <a href="replay.html">Agent replays</a>
+  </div>
+  <figure class="teaser">
+    <img src="assets/teaser.png" alt="Our agent plays a full house for 9,266 points in ante 5">
+    <figcaption>Our agent in ante 5: it plays a full house (10-10-10-3-3) worth 9,266 points with five jokers. In this game it beats 19 blinds; the rule-based agent beats 2.</figcaption>
+  </figure>
+</header>
+
+<section>
+  <h2>Abstract</h2>
+  <p>Balatro is a single-player deck-building card game: the player plays poker hands to reach score targets
+  (<em>blinds</em>) that grow from 300 to 50,000 points over eight antes, and buys <em>jokers</em> that multiply the score.
+  It is a hard reinforcement-learning problem: hundreds of legal card selections per decision, hidden random draws,
+  shop decisions whose value appears only several blinds later, and a sparse reward.</p>
+  <p>We compare approximate (linear, feature-based) Q-learning and a candidate-conditioned deep Q-network with a random
+  agent, a hand-written heuristic and off-the-shelf deep RL (PPO, DQN over action indices). Exact engine scoring,
+  a reward equal to the metric, action features instead of action indices, sampled lookahead for discards and
+  off-policy exploration guided by the heuristic make Q-learning reach about 8 blinds, against 5.0 for the heuristic
+  and 3–4 for PPO and DQN. Using the simulator as a model to value jokers in the shop raises our agent to
+  <b>11.8 blinds</b> on average; more than half of its runs reach ante 5.</p>
+</section>
+
+<section>
+  <h2>Method</h2>
+  <div class="steps">
+    <div class="step"><b>1. Q-learning over features</b>Each candidate play or discard is described by features: its exact score
+      (computed by the game engine on a copy of the state) relative to the chips still needed, hand type, cards kept,
+      hands and discards left. <code>Q(s,a) = w·f(s,a)</code> (linear) or a small MLP (neural).</div>
+    <div class="step"><b>2. Sampled lookahead</b>For each discard, 6 possible draws from the remaining deck are sampled and the best
+      resulting play is scored: the probability of beating the blind becomes a feature (expectimax with sampled chance nodes).</div>
+    <div class="step"><b>3. Off-policy exploration</b>With the sparse “+1 per blind” reward, random exploration never wins a blind.
+      Exploratory actions come from the heuristic agent; Q-learning still learns its own greedy policy.</div>
+    <div class="step"><b>4. Model-based shop</b>The simulator is used as a model: each joker is added to copies of the game and
+      12 sampled hands are scored with and without it. The agent buys (or swaps in) the joker with the largest gain.</div>
+  </div>
+</section>
+
+<section>
+  <h2>Results</h2>
+  <p>Blinds beaten on the same 200 held-out games (mean; ± std over training seeds). 24 blinds win the run.</p>
+  <table>
+    <tr><th>Agent</th><th class="num">Blinds beaten</th><th class="num">Ante reached</th></tr>
+    <tr><td>Random agent</td><td class="num">0.00</td><td class="num">1.00</td></tr>
+    <tr><td>DQN over action indices (3 seeds)</td><td class="num">3.37 ± 0.24</td><td class="num">1.71</td></tr>
+    <tr><td>PPO (25M steps)</td><td class="num">4.15</td><td class="num">1.95</td></tr>
+    <tr><td>Rule-based agent</td><td class="num">5.04</td><td class="num">2.21</td></tr>
+    <tr><td>Linear Q-learning (5 seeds)</td><td class="num">7.91 ± 0.24</td><td class="num">3.05</td></tr>
+    <tr><td>Neural Q-learning (3 seeds)</td><td class="num">8.17 ± 0.38</td><td class="num">3.14</td></tr>
+    <tr><td>Linear Q + lookahead + model-based joker buying</td><td class="num">11.20</td><td class="num">4.08</td></tr>
+    <tr class="best"><td>… + joker replacement (our best agent)</td><td class="num">11.84</td><td class="num">4.29</td></tr>
+  </table>
+  <figure>
+    <img src="assets/learning_curves.png" alt="Learning curves">
+    <figcaption>Validation performance during training (greedy policy, 64 games), mean ± 1 std over seeds.</figcaption>
+  </figure>
+  <p class="note">Why do PPO and DQN plateau? The simulator lists at most 200 of the 218 possible card selections and
+  samples them anew every step, so the same action index means different cards in different states, and the best
+  play can be missing from the list. Our agents score every legal selection by its features instead.</p>
+</section>
+
+<section>
+  <h2>Watch the agents</h2>
+  <p>Step through recorded games of the random, rule-based and learned agents on the same deals (arrow keys or space).</p>
+  <iframe src="replay.html" title="Agent replays" loading="lazy"></iframe>
+</section>
+
+<footer>
+  Simulator: <a href="https://github.com/TylerFlar/jackdaw-balatro">Jackdaw</a> (MIT), a headless re-implementation of Balatro.
+  Balatro is a game by LocalThunk; this is an unaffiliated student project.
+</footer>
+</div>
+</body>
+</html>
