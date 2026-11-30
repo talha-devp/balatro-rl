@@ -98,6 +98,7 @@
     <tr><td>Linear Q + lookahead + model-based joker buying</td><td class="num">11.20</td><td class="num">4.08</td></tr>
     <tr><td>… + joker replacement (development games)</td><td class="num">11.84</td><td class="num">4.29</td></tr>
     <tr class="best"><td>Our best agent on 200 unseen games (5 seeds; rule-based: 5.13)</td><td class="num">11.60 ± 0.71</td><td class="num">4.23</td></tr>
+    <tr class="best"><td>Same, hand weights averaged over the 5 seeds (single agent)</td><td class="num">11.80</td><td class="num">4.31</td></tr>
   </table>
   <figure>
     <img src="assets/learning_curves.png" alt="Learning curves">
@@ -110,7 +111,7 @@
 
 <section>
   <h2>Watch the agents</h2>
-  <p>Step through recorded games of the random, rule-based and learned agents on the same deals (arrow keys or space).</p>
+  <p>Step through recorded games (arrow keys or space). The first four are complete wins: our agent beats all eight antes. The others compare the random, rule-based and learned agents on the same deals.</p>
   <iframe src="replay.html" title="Agent replays" loading="lazy"></iframe>
 </section>
 
