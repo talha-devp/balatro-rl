@@ -1,595 +1,376 @@
 # Learning to Play Balatro with Q-Learning
 
-**CMP4501 Introduction to Artificial Intelligence and Expert Systems · Fall 2026 · Group 12**
+**CMP4501 Introduction to Artificial Intelligence · Fall 2026 · Group 12**<br>
+Talha Genç (2365352) · Arda Akçın (2367165) · Fatih Kaan Doğan (2201585)
 
-| Name | Student No |
-|---|---|
-| Talha Genç | 2365352 |
-| Arda Akçın | 2367165 |
-| Fatih Kaan Doğan | 2201585 |
+🌐 **Project website:** https://talha-devp.github.io/balatro-rl/ <br>
+🎮 **Replay viewer (step through our agent's games):** https://talha-devp.github.io/balatro-rl/replay.html
 
-**Project website (results, replays of won games):** https://talha-devp.github.io/balatro-rl/ ·
-**Replay viewer:** https://talha-devp.github.io/balatro-rl/replay.html
+We teach an agent to play the card game **Balatro**, using the open-source simulator
+[Jackdaw](https://github.com/TylerFlar/jackdaw-balatro). We compare two methods from the course, **approximate
+(linear) Q-learning** and **neural Q-learning (DQN-style)**, with a random agent, a hand-written rule-based agent,
+and standard deep RL (PPO and DQN).
 
-We train reinforcement-learning agents for the deck-building card game **Balatro** in
-[Jackdaw](https://github.com/TylerFlar/jackdaw-balatro), an open-source headless re-implementation of the game
-(Rust engine, Gymnasium API). We compare two methods from the course, **approximate (linear, feature-based)
-Q-learning** and **deep Q-learning**, against a random agent, a hand-written rule-based agent and off-the-shelf deep
-RL (PPO, DQN over action indices).
+**Result:** on 200 games it has never seen, our agent beats **11.6 blinds** per run on average, more than twice
+the rule-based agent (5.1). Half of its runs reach ante 5, and about 3% win the whole game.
 
-**Main result.** On 200 unseen games our final agent beats **11.60 ± 0.71** blinds per run (mean ± std over 5
-training seeds); the rule-based agent beats 5.13 and a random agent 0. 53% of its runs reach ante 5 (rule-based
-agent: 5%) and about 3% win the whole game, which no baseline ever did.
-
-<p align="center"><img src="results/figures/comparison.png" width="720" alt="Blinds beaten by every agent on the same 200 games"></p>
-
-## Contents
-
-1. [Environment and problem](#1-environment-and-problem)
-2. [Method](#2-method)
-3. [Reward and penalty design](#3-reward-and-penalty-design)
-4. [Exploration](#4-exploration)
-5. [Experiments and comparisons](#5-experiments-and-comparisons)
-6. [Results](#6-results)
-7. [Videos](#7-videos)
-8. [How to run](#8-how-to-run)
-9. [Discussion and limitations](#9-discussion-and-limitations)
-10. [References](#references)
+<p align="center"><img src="results/figures/comparison.png" width="700" alt="Blinds beaten by every agent on the same 200 games"></p>
 
 ---
 
 ## 1. Environment and problem
 
-### The game
-
-In Balatro the player holds 8 cards drawn from a 52-card deck and plays up to 5 of them as a poker hand. A played hand
-scores
+**The game.** The player holds 8 cards and plays up to 5 of them as a poker hand. The hand scores
+**chips × mult**:
 
 $$
-\text{score} = \Big(c_h + \sum_{i \in \mathcal{C}} c_i + c_J\Big) \times \big(m_h + m_J\big) \times \prod_j x_j
+\text{score} = \big(\text{hand chips} + \text{card chips} + \text{joker chips}\big) \times \big(\text{hand mult} + \text{joker mult}\big) \times \text{joker multipliers}
 $$
 
-where $c_h, m_h$ are the base chips and mult of the hand type $h$ (Pair, Flush, …) at its current level,
-$\mathcal{C}$ is the set of *scoring* cards with chip values $c_i$, and $c_J, m_J, x_j$ are the additive chips,
-additive mult and multiplicative mult given by **jokers**. Each round is a **blind** with a score target: the player
-has 4 hands and 4 discards (we use the Red Deck: one extra discard, so 4) to reach it. Three blinds (small, big, boss)
-form an **ante**; the target grows from 300 points in ante 1 to 50,000 in ante 8, and the run is **won after 24
-blinds**. **Boss blinds** add rules (e.g. *The Club* debuffs all clubs, *The Needle* allows a single hand, *The
-Wall* has 4× the target). Between blinds the player visits a **shop** to buy jokers, planet cards (level up a hand
-type), booster packs and vouchers. Without a growing "build" of jokers and hand levels the targets soon become
-unreachable.
+Each round (a **blind**) has a score target that must be reached with 4 hands and 4 discards. Three blinds make an
+**ante**. The target grows from 300 points (ante 1) to 50,000 (ante 8), and the run is **won after 24 blinds**.
+Between blinds the player can buy **jokers** (score bonuses) in a shop. **Boss blinds** add special rules, for
+example "all clubs score nothing".
 
-We use Jackdaw 0.4.0 (a function-by-function port of Balatro 1.0.1; the real game is not needed), Red Deck, White
-Stake (base difficulty).
+**What the agent observes.** The cards in hand, jokers, money, ante, the blind's target, the chips scored so far,
+hands and discards left, and the shop. The cards left in the deck are known, but not their order, so the next draw
+is random.
 
-### What the agent observes
+**What it can do.** Play or discard any 1–5 of its 8 cards (218 + 218 choices), and in the shop buy, sell, reroll or
+leave. The environment tells which actions are legal.
 
-* **Raw observation** (used by the PPO and DQN baselines): Jackdaw's dictionary observation, a vector of global
-  quantities (ante, blind, target, chips scored, hands/discards left, money, phase …) plus per-entity feature
-  matrices for the hand cards (rank, suit, enhancement, edition, seal, debuff), jokers, consumables, shop items and
-  pack cards. We flatten it and squash it with $\text{symlog}(x)=\text{sign}(x)\log(1+|x|)$.
-* **State–action features** (used by our Q-learners): instead of the raw state, every *legal action* is described
-  by a feature vector $f(s,a)$ computed from the game state: for a play, its exact score compared with the chips
-  still needed; for a discard, what is given up and what can be drawn (Section 2.2, full list in
-  [the feature table](#feature-list)). The composition of the remaining draw pile is visible (as in the real game),
-  its order is not, so the problem is partially observable.
+**Goal.** Beat as many blinds as possible. Our metric is **blinds beaten per run** (24 = win).
 
-### Actions
+As an MDP: the state is the game state, actions are the legal moves, transitions are random (card draws, shop
+contents), the reward is +1 per blind beaten (Section 3), the discount is $\gamma = 0.95$, and the episode ends when
+a blind is failed or the run is won.
 
-Actions depend on the phase: select or skip a blind; **play or discard a subset of 1–5 hand cards** (up to
-218 + 218 choices with 8 cards); in the shop buy a card, sell a joker, reroll, open a pack, redeem a voucher or
-leave; pick a card from a pack; use a consumable. The environment gives a mask of the legal actions.
-
-### Goal and MDP
-
-The goal is to **beat as many blinds as possible** (24 = the run is won). We report *blinds beaten per run*. As an
-episodic MDP $(\mathcal{S},\mathcal{A},P,R,\gamma)$:
-
-| Component | In this project |
-|---|---|
-| States $\mathcal{S}$ | full game state (cards, hand levels, jokers, money, blind, shop); the draw order is hidden |
-| Actions $\mathcal{A}(s)$ | phase dependent, masked; up to 436 card selections per hand decision |
-| Transitions $P$ | stochastic: card draws, shop contents, boss blinds, chance effects; seeded per run |
-| Reward $R$ | $+1$ per blind beaten, 0 otherwise (Section 3) |
-| Discount $\gamma$ | 0.95 per learner decision |
-| Termination | a blind is failed, the run is won, or 2,000 steps |
-
-The agent maximises the expected return $G_t=\sum_{k\ge 0}\gamma^k r_{t+k+1}$.
-
-**Why it is hard:** a large, state-dependent action space; random draws from a hidden order; shop decisions whose
-value appears only several blinds later; a sparse reward; and an exponentially growing target.
+**Why it is hard:** many possible actions, random draws, shop decisions that pay off only several rounds later, a
+rare reward, and a target that grows very fast.
 
 ---
 
 ## 2. Method
 
-### 2.1 Baselines
+### 2.1 Why standard deep RL gets stuck
 
-* **Random:** a uniformly random legal action.
-* **Rule-based ("smart") agent:** Jackdaw's hand-written agent. It estimates hand scores, discards weak hands, buys
-  jokers from a priority list and uses planets immediately.
-* **PPO** (MaskablePPO from sb3-contrib, Jackdaw's reference setup, 25M steps) and **index-based Double DQN**
-  (our PyTorch implementation, 5M steps, `scripts/train_dqn.py`): deep RL on the raw observation that outputs one
-  value per index of the environment's action table, with illegal actions masked.
+We first trained **PPO** (25M steps) and **DQN** (5M steps) on the raw observation. Both stopped at 3–4 blinds,
+below the rule-based agent. The reason: these networks give one output per *action number*, but the simulator
+re-shuffles which card combination each number means at every step ("action 150" can be "play cards 1-2-3-4-5" now
+and "play cards 1-2-3-4-8" next time). The network cannot learn what its outputs mean.
 
-**Why do PPO and index-based DQN plateau at 3–4 blinds?** The environment lists at most 200 of the 218 card
-selections of each kind and samples *which* 200 again in every state. So an action index has no fixed meaning
-(index 150 was "play cards 0,1,2,3,4" in one state and "play cards 0,1,2,3,7" in another), and a network with one
-output per index cannot learn what its outputs do. The sampling can also drop the best play (e.g. a full house).
-Our methods avoid both problems: they enumerate every legal card selection themselves and score each one by its
-features.
+**Our fix:** list every legal card combination ourselves and describe each one with **features** (how much it
+scores, whether it beats the blind, …). The agent then scores each candidate action by its features.
 
 ### 2.2 Method A: approximate (linear) Q-learning
 
-The action value is linear in the state–action features:
+The value of an action is a weighted sum of its features $f(s,a)$:
 
 $$
-Q_w(s,a) = w^\top f(s,a).
+Q_w(s,a) = w^\top f(s,a)
 $$
 
-After acting with $a$ in $s$ and reaching the learner's next decision state $s'$ (collecting reward $r$ in
-between), the weights get the semi-gradient Q-learning update
+After each decision, the weights move toward the observed outcome (Q-learning update from the course):
 
 $$
-\delta = r + \gamma \max_{a'\in\mathcal{A}(s')} w^\top f(s',a') - w^\top f(s,a), \qquad
-w \leftarrow w + \alpha\,\delta\,f(s,a),
+\delta = r + \gamma \max_{a'} Q_w(s',a') - Q_w(s,a), \qquad w \leftarrow w + \alpha \delta f(s,a)
 $$
 
-with the max term equal to 0 when the episode ends. The learner owns the **hand decisions** (which cards to play or
-discard); the remaining decisions (blind selection, packs, consumables, cash-out) are taken by the rule-based agent,
-and the shop by the rule-based agent or by the model-based shop of Section 2.5.
+There are 18 features. The most important ones: the **exact score** of a play (computed by the game engine on a copy
+of the game, so jokers and boss rules are included) divided by the chips still needed, "does this play beat the
+blind?", and "is this the last hand?". The learned weights are easy to read: the largest is **−2.76** for "last
+hand and the play does not beat the blind", the agent learned that this loses the run.
 
-**Exact play scores.** For each candidate play $\mathcal{C}$ the engine scores it on a copy of the game
-(`game.preview_play(cards, rolls="low")`): jokers, enhancements, editions, seals and boss debuffs included, every
-chance roll fixed at its least lucky value so no future randomness is revealed. With $v$ the score and $n$ the chips
-still needed, the main play features are the coverage $\min(v/n,2)$, $\mathbb{1}[v\ge n]$, and
-$\mathbb{1}[\text{last hand}\wedge v<n]$.
-
-**Full action enumeration.** All $\sum_{k=1}^{5}\binom{8}{k}=218$ selections are generated for play and for discard,
-checked against the rules and executed directly (`env.step_factored`), instead of relying on the sampled action table.
-
-We chose this method because it is covered in the course, learns from a few hundred episodes and its weights can be
-read. The learned weights (averaged over 5 seeds) make sense:
-
-| Feature | Weight |
-|---|---|
-| last hand and the play does not beat the blind | −2.76 |
-| action is a play (bias) | +1.59 |
-| hands left after a play that does not end the round | +1.38 |
-| score of the play / chips still needed (capped at 2) | +1.15 |
-| discards left (for a discard) | +1.02 |
-| number of cards played / 5 | +1.00 |
-| lookahead: expected score after the discard / chips needed | +0.62 |
-| the play beats the blind | +0.48 |
-
-#### Feature list
+The learner makes the **hand decisions** (which cards to play or discard). Other decisions (choosing blinds, packs)
+come from the rule-based agent, and the shop from Section 2.5.
 
 <details>
-<summary>All 18 hand features (click to open)</summary>
+<summary>All 18 features and the learned weights (click to open)</summary>
 
-| Feature | Definition |
-|---|---|
-| `play.bias` | 1 for a play |
-| `play.cover` | min(score of the play / chips still needed, 2) |
-| `play.beats_blind` | 1 if the play reaches the chips still needed |
-| `play.hand_strength` | hand type, 0 (High Card) … 1 (Flush Five) |
-| `play.n_cards` | cards played / 5 |
-| `play.last_hand_short` | 1 if it is the last hand and the play does not beat the blind |
-| `play.hands_left` | hands left / 4, when the play does not end the round |
-| `disc.bias` | 1 for a discard |
-| `disc.n_cards` | cards discarded / 5 |
-| `disc.best_cover` | min(best play available now / chips needed, 2): what we give up |
-| `disc.breaks_best` | share of the best play's cards that are thrown away |
-| `disc.flush_draw` | most cards of one suit kept / 5 |
-| `disc.straight_draw` | longest run of consecutive ranks kept / 5 |
-| `disc.rank_group` | most cards of one rank kept / 4 |
-| `disc.hands_left` | hands left / 4 |
-| `disc.discards_left` | discards left / 4 |
-| `disc.mc_p_beat` | lookahead: P[best play after the discard reaches the chips needed] |
-| `disc.mc_cover` | lookahead: E[min(best play after the discard / chips needed, 2)] |
+| Feature | Meaning | Weight |
+|---|---|---|
+| `play.last_hand_short` | last hand and the play does not beat the blind | −2.76 |
+| `play.bias` | 1 for a play | +1.59 |
+| `play.hands_left` | hands left, if the play does not end the round | +1.38 |
+| `play.cover` | score of the play / chips still needed (max 2) | +1.15 |
+| `disc.discards_left` | discards left | +1.02 |
+| `play.n_cards` | number of cards played | +1.00 |
+| `disc.hands_left` | hands left (for a discard) | +0.96 |
+| `disc.bias` | 1 for a discard | +0.86 |
+| `disc.mc_cover` | lookahead: expected score after the discard / chips needed | +0.62 |
+| `play.beats_blind` | the play reaches the target | +0.48 |
+| `disc.n_cards` | number of cards discarded | +0.36 |
+| `disc.best_cover` | best play available now / chips needed (what we give up) | +0.35 |
+| `disc.flush_draw` | most cards of one suit kept | +0.22 |
+| `disc.rank_group` | most cards of one rank kept | +0.20 |
+| `disc.straight_draw` | longest run of ranks kept | +0.17 |
+| `disc.mc_p_beat` | lookahead: probability that the next hand beats the blind | +0.13 |
+| `disc.breaks_best` | share of the best play's cards thrown away | −0.08 |
+| `play.hand_strength` | hand type (High Card … Flush Five) | +0.04 |
 
+Weights averaged over 5 training seeds (`results/agents/la6-avg5-weights.json`).
 </details>
 
-### 2.3 Discards as a sampled, depth-limited expectimax
+### 2.3 Looking ahead for discards (expectimax)
 
-A discard is a choice (max node) followed by chance: $k$ new cards are drawn from the remaining pile $\mathcal{P}$,
-whose order is unknown. As in expectimax, the value of the chance node is the average over its outcomes,
-
-$$
-V_{\text{exp}}(s)=\sum_{s'}P(s'\mid s)\,V(s').
-$$
-
-There are $\binom{|\mathcal{P}|}{k}$ outcomes (1.1 million for $k=5$, $|\mathcal{P}|=44$), so we (i) look one
-draw ahead, (ii) use the score of the best play of the new hand as the evaluation function at the leaves, and
-(iii) replace the sum by an average over $M=6$ sampled draws. For a discard $d$, with $h_m$ the kept cards plus the
-$m$-th sampled draw, $\hat v^*$ the best play score and $n$ the chips needed:
+After a discard, new cards are drawn at random. Like **expectimax** in the course, the value of a discard is the
+*average* over the possible draws. There are too many draws to list (over a million), so we sample $M = 6$ of them
+and compute the best hand after each:
 
 $$
-p_{\text{beat}}(s,d)=\frac1M\sum_{m=1}^{M}\mathbb{1}\big[\hat v^*(h_m)\ge n\big],\qquad
-\text{cov}(s,d)=\frac1M\sum_{m=1}^{M}\min\big(\hat v^*(h_m)/n,\,2\big).
+p_{\text{beat}} = \frac{1}{M}\sum_{m=1}^{M} \mathbb{1}\big[\text{best score of hand } m \ge \text{chips needed}\big]
 $$
 
-All candidate discards are compared on the same sampled draws (common random numbers). Instead of acting on these
-values directly, they enter $Q$ as two features, so learning decides how much to trust them
-(`scripts/lookahead.py`).
+This probability (and the average score) are given to the Q-function as two extra features.
 
-### 2.4 Method B: candidate-conditioned neural Q-learning
+### 2.4 Method B: neural Q-learning
 
-Method B replaces the linear function by a small network that scores each legal candidate from the *same* features:
-$Q_\theta(s,a)=g_\theta(f(s,a))$, an MLP 18–64–64–1 with ReLU. It is trained like DQN [3]: transitions
-$(f(s,a),r,\text{done},\lbrace f(s',a')\rbrace _{a'})$ go to a replay buffer, and mini-batches minimise the Huber loss
-$\ell\big(Q_\theta(s,a)-y\big)$ with the Double-DQN target [4]
+Same features, but $Q$ is a small neural network (18 → 64 → 64 → 1) instead of a weighted sum. It is trained like
+**DQN**: past transitions are stored in a replay buffer, and a separate target network gives stable targets
+(Double DQN):
 
 $$
-y = r + \gamma\,(1-\text{done})\;Q_{\theta^-}\Big(s',\ \arg\max_{a'}Q_\theta(s',a')\Big),
+y = r + \gamma Q_{\text{target}}\big(s', \arg\max_{a'} Q(s',a')\big), \qquad \text{loss} = \text{Huber}\big(Q(s,a) - y\big)
 $$
 
-where $\theta^-$ is a target network copied from $\theta$ every 1,000 gradient steps. To bound memory only the 16
-best next candidates (by the online network) are stored per transition (`scripts/train_neural_q.py`). Compared with
-Method A it can model interactions between features and is stabilised by replay and a target network.
+### 2.5 Shop: using the simulator as a model
 
-### 2.5 Model-based shop: one-step lookahead with the simulator
+Learning which joker to buy from a reward that comes many rounds later did not work well. Instead, the agent uses
+the simulator as a **model**: for each joker in the shop it deals 12 random hands, scores them with and without that
+joker, and buys the joker whose gain is largest (if the gain is above a threshold). When all slots are full, it
+replaces its weakest joker if the new one is clearly better. This one-step lookahead gave the biggest improvement of
+the project (Section 5).
 
-The value of a joker appears only several blinds later, so it is hard to learn from the sparse reward, and many
-jokers are conditional (suits, face cards, hand types). Since the simulator is available, we use it as a **model**.
-At the first hand of each round we store a copy of the game. To value a joker set $\mathcal{J}$ we deal $M=12$ hands
-of 8 cards from the full deck into copies holding exactly $\mathcal{J}$ (boss effect off, chance rolls at their least
-lucky value) and score the best play of each exactly:
+<details>
+<summary>Hyperparameters (click to open)</summary>
 
-$$
-V(\mathcal{J})=\frac1M\sum_{m=1}^{M}\ \max_{\mathcal{C}\subseteq h_m,\ 1\le|\mathcal{C}|\le5} v(\mathcal{C}\mid\mathcal{J}),
-\qquad g(j)=\log\frac{V(\mathcal{J}\cup\lbrace j\rbrace )}{V(\mathcal{J})}.
-$$
-
-The agent buys the affordable joker with the largest gain if $g(j)>\tau_{\text{buy}}$; when all joker slots are full
-it sells owned joker $k$ for shop joker $j$ if $\log\big(V(\mathcal{J}\setminus\lbrace k\rbrace \cup\lbrace j\rbrace )/V(\mathcal{J})\big)>\tau_{\text{rep}}$.
-This is a one-step lookahead (greedy policy improvement) with a sampled model (`scripts/joker_sim.py`). Final setting:
-$M=12$, $\tau_{\text{buy}}=\tau_{\text{rep}}=0.1$.
-
-### 2.6 Hyperparameters
-
-Set with short trial runs (learning rate, exploration) or common DQN defaults; no full grid search.
-
-| | Linear Q (A) | Neural Q (B) | Index-based DQN |
+| | Linear Q (A) | Neural Q (B) | Index-based DQN (baseline) |
 |---|---|---|---|
-| Learning rate | $\alpha=0.01$ (SGD) | $10^{-3}$ (Adam) | $10^{-4}$ (Adam) |
-| Discount $\gamma$ | 0.95 per decision | 0.95 per decision | 0.99 per step |
-| $\varepsilon$ schedule | 0.5 → 0.02 over first 50% | 0.5 → 0.02 over first 50% | 1.0 → 0.05 over first 20% |
-| Exploratory action | rule-based agent's choice | rule-based agent's choice | uniform random legal |
-| Training length | 1,500 episodes (~100k steps) | 1,500 episodes | 5M steps |
-| Network | – (18 weights) | MLP 18–64–64–1 | MLP obs–256–256–actions |
+| Learning rate | 0.01 | 0.001 (Adam) | 0.0001 (Adam) |
+| Discount $\gamma$ | 0.95 | 0.95 | 0.99 |
+| Exploration $\varepsilon$ | 0.5 → 0.02 | 0.5 → 0.02 | 1.0 → 0.05 |
+| Training | 1,500 games (~100k steps) | 1,500 games | 5M steps |
+| Network | – (18 weights) | 18–64–64–1 | obs–256–256–actions |
 | Replay buffer / batch | – | 50,000 / 128 | 300,000 / 256 |
-| Target update | – | every 1,000 gradient steps | every 20,000 env steps |
-| Discard lookahead $M$ | 6 | 6 | – |
-| Checkpoint selection | every 250 episodes on 64 validation games | same | every 500k steps |
+| Target network update | – | every 1,000 updates | every 20,000 steps |
 | Seeds | 5 | 5 | 3 |
+
+Shop: 12 sampled hands, buy and replace thresholds 0.1. Values were chosen by short trial runs, not a grid search.
+</details>
 
 ---
 
 ## 3. Reward and penalty design
 
-**Jackdaw's default (shaped) reward**, which we used at first and for the PPO and DQN baselines, is
+The simulator's **default reward** pays a little for every point scored, and the bonus for beating a blind is scaled
+by ante/8, so beating an ante-1 blind gives only **0.06**. An agent trained on it learns to collect points instead
+of beating blinds.
+
+**We changed the reward to the metric itself:** +1 when a blind is beaten, 0 otherwise,
 
 $$
-r_t = -c_{\text{step}} + \mathbb{1}[\text{blind beaten}]\Big(\tfrac{\text{ante}}{8}\big(0.5 + 0.3\,\mathbb{1}[\text{boss}]\big) + 0.01\,H_{\text{left}}\Big)
-+ 0.1\min\Big(\tfrac{\text{chips scored}}{\text{target}},1\Big) + 0.5\,\mathbb{1}[\text{win}],
+r = \mathbb{1}[\text{a blind is beaten}],
 $$
 
-with a step cost $c_{\text{step}}=0.001$ (0.002 in the shop) and no loss penalty. The blind bonus is scaled by
-ante/8, so beating an ante-1 blind pays only **0.06**, while every hand earns up to **0.1** for score progress. The
-optimum of this reward is "score points", not "beat blinds".
+so the total reward of a game is exactly the number of blinds beaten. There is no separate penalty for losing:
+losing ends the game, so all future reward is lost. This change alone raised the score from **6.80 to 8.10** blinds.
 
-**What we changed:** the reward is the metric itself,
-
-$$
-R(s,a,s') = \mathbb{1}[\text{a blind is beaten}],
-$$
-
-so the undiscounted return of an episode equals the number of blinds beaten. There is no explicit penalty for losing:
-losing ends the episode, which removes all future reward. With exact play scores, this change alone raised the test
-score from **6.80 to 8.10** blinds (Section 5.3). The learner still learns its own "penalty": the largest weight is
-−2.76 on *"last hand and the play does not beat the blind"*, a play that ends the run.
-
-**Potential-based shaping (tried for the learned shop).** To give the shop learner an earlier signal we added
-$F(s,s')=\gamma\Phi(s')-\Phi(s)$, with $\Phi$ an estimate of the build's scoring power. This form does not change the
-optimal policy [5]. Our first potential was absolute, which made $F$ a per-step penalty of roughly $(\gamma-1)\Phi$,
-and the agent learned to lose quickly. Measuring $\Phi$ relative to the start of the run and applying it only to the
-shop removed that problem, but did not improve the score (5.34 vs 5.43 without shaping), so the final agent uses the
-model-based shop of Section 2.5 instead.
+We also tried **reward shaping** for the shop ($F = \gamma\Phi(s') - \Phi(s)$, with $\Phi$ = the strength of the
+jokers). A first version accidentally punished every step, and the agent learned to lose quickly; after the fix it
+did not help (5.34 vs 5.43 blinds), so the final agent does not use it.
 
 ---
 
 ## 4. Exploration
 
-Both Q-learners use **$\varepsilon$-greedy** exploration with a linear schedule over the first half of training:
+The Q-learners use **ε-greedy** exploration: with probability ε they explore, otherwise they take the action with
+the highest Q-value. ε drops linearly from 0.5 to 0.02 during the first half of training:
 
 $$
-\varepsilon_k=\varepsilon_0+\min\Big(1,\frac{k}{0.5N}\Big)(\varepsilon_{\min}-\varepsilon_0),\qquad \varepsilon_0=0.5,\ \varepsilon_{\min}=0.02,
+\varepsilon_k = 0.5 + \min\Big(1, \frac{k}{750}\Big)(0.02 - 0.5), \qquad k = \text{training game}
 $$
 
-where $k$ is the episode and $N=1500$. So half of the hand decisions explore at the start, and from episode 750 on
-only 2% do.
+**The trick:** a random action almost never beats a blind, so with random exploration the agent never saw a reward
+and learned nothing. Q-learning is **off-policy** (it can learn from actions taken by someone else), so when
+exploring, our agent takes the **rule-based agent's** move instead of a random one. What it learns is still its own
+policy, and that policy ends up 3 blinds better than the rule-based agent.
 
-**Guided exploration.** With the $+1$-per-blind reward a uniformly random exploratory action almost never beats a
-blind (a random agent beats 0 blinds), so every TD error stayed zero and nothing was learned (cold start). Because
-Q-learning is **off-policy**, the exploratory action can come from any behaviour policy: we take the **rule-based
-agent's action**. The update still bootstraps from $\max_{a'}Q(s',a')$, so the learned greedy policy is defined only
-by $Q$, and it ends up beating the rule-based agent by more than 3 blinds.
-
-<p align="center"><img src="results/figures/exploration.png" width="680" alt="Epsilon schedule"></p>
-
-The baselines explore differently: index-based DQN uses $\varepsilon$-greedy over uniformly random legal actions
-(1.0 → 0.05 over the first 20% of training), and PPO samples actions from its stochastic policy. Evaluation is
-always greedy ($\varepsilon=0$).
+<p align="center"><img src="results/figures/exploration.png" width="650" alt="Epsilon schedule"></p>
 
 ---
 
 ## 5. Experiments and comparisons
 
-### 5.1 Protocol
+All agents play **the same games** (same random seeds), so the comparison is fair: 64 *validation* games to pick the
+best checkpoint, 200 *test* games for comparisons, and 200 *holdout* games used only once for the final result.
 
-Every agent plays the **same games**, identified by the simulator seed:
+**Learning curves.** Both Q-learners beat the rule-based agent after only 250 training games (~15,000 steps); PPO and
+DQN needed millions of steps to reach 3–4 blinds. The linear learner learns fastest but is less stable later; the
+neural learner is slower but steadier.
 
-* **validation** seeds $20{,}000{,}000+k$, $k<64$: checkpoint selection during training;
-* **test** seeds $10{,}000{,}000+k$, $k<200$: all comparisons and ablations during development;
-* **holdout** seeds $30{,}000{,}000+k$, $k<200$: used once, for the final numbers.
+<p align="center"><img src="results/figures/learning_curves.png" width="650" alt="Learning curves"></p>
 
-The metric is blinds beaten per run (0–24+). Games vary a lot (std ≈ 3.5 blinds per game), so differences are
-measured on the same seeds (paired), and methods are trained with several seeds. Training ran on CPU (a Ryzen 5
-5600 desktop and a 12-vCPU Xeon server): one linear run takes about 35 minutes without lookahead and 2 hours with
-it, a neural run about 2.5 hours, PPO 25M steps about 3 hours.
+**What each idea adds** (one change at a time, same 200 games). The largest gains come from exact scores and the
++1 per blind reward (for playing hands), and from the model-based shop (for building a strong set of jokers).
 
-### 5.2 Learning curves: linear vs. neural Q
+<p align="center"><img src="results/figures/ablation.png" width="700" alt="Ablation"></p>
 
-<p align="center"><img src="results/figures/learning_curves.png" width="680" alt="Learning curves"></p>
+**Where runs end.** The share of runs that beat at least *b* blinds. The rule-based agent and PPO lose 35–60% of their
+runs already in ante 1; our final agent loses few runs early and usually fails at ante 4–5, on bosses that restrict
+play (e.g. *The Wall*: 4× target, *The Needle*: only one hand).
 
-Validation score of the greedy policy during training (mean ± 1 std over 5 seeds). Both Q-learners pass the
-rule-based agent within 250 episodes (about 15,000 environment steps). The linear learner rises fastest but then
-loses part of its performance: linear Q-learning with bootstrapping and off-policy data is not guaranteed to converge
-(the "deadly triad" [2]), so we keep the checkpoint with the best validation score. The neural learner rises more
-slowly but steadily and varies less between seeds. For comparison, PPO and index-based DQN needed 5–25 **million**
-steps to reach 3–4 blinds.
+<p align="center"><img src="results/figures/survival.png" width="650" alt="Survival curve"></p>
 
-### 5.3 Ablation: what each design choice adds
+<details>
+<summary>All shop variants we tried (click to open)</summary>
 
-One change at a time, training seed 0, same 200 test games (paired standard error ≈ 0.3 blinds):
-
-<p align="center"><img src="results/figures/ablation.png" width="720" alt="Ablation"></p>
-
-* **Exact scores (+1.29):** the old estimate counted cards debuffed by bosses such as *The Club* or *The Head*, and
-  chips of non-scoring cards.
-* **Reward = +1 per blind (+1.29):** the objective now matches the metric (Section 3).
-* **All card selections + guided exploration (+0.13):** the agent can play hands the env's sampled list omits.
-* **Monte Carlo discard lookahead (+0.33):** over 5 seeds: 8.31 ± 0.51 with vs. 7.91 ± 0.24 without.
-* **Model-based joker buying (+2.63)** and **replacing weak jokers (+1.14):** the biggest single gain; the build
-  finally scales past ante 3.
-
-### 5.4 Shop variants
-
-| Hand policy (training seed 0) | Shop policy | Blinds (test) |
+| Hand policy (seed 0) | Shop | Blinds (test) |
 |---|---|---|
 | linear Q, no lookahead | rule-based shop | 8.23 |
-| linear Q, no lookahead | learned linear shop (buy/sell/reroll, planets, packs, vouchers) | 7.18 |
-| linear Q, no lookahead | learned shop + simulated joker-value feature | 8.38 |
-| linear Q, no lookahead | model-based buying, $M=6$, $	au_{	ext{buy}}=0.1$ | 9.82 |
+| linear Q, no lookahead | learned linear shop | 7.18 |
+| linear Q, no lookahead | learned shop + simulated joker value | 8.38 |
+| linear Q, no lookahead | model-based buying | 9.82 |
 | linear Q + lookahead | rule-based shop | 8.56 |
-| linear Q + lookahead | model-based buying, $M=6$ | 10.94 |
-| linear Q + lookahead | model-based buying, $M=12$ | 11.20 |
-| linear Q + lookahead | + replacement, $	au_{	ext{rep}}=0.1$ (**final setting**) | **12.34** |
-| linear Q + lookahead | + replacement, $	au_{	ext{rep}}=0.2$ / $0.3$ | 11.84 / 12.29 |
-| neural Q + lookahead (seed 2) | rule-based shop / model-based buying, $M=12$ | 8.60 / 10.68 |
+| linear Q + lookahead | model-based buying, 6 / 12 sampled hands | 10.94 / 11.20 |
+| linear Q + lookahead | + replacing jokers, threshold 0.1 (**final**) | **12.34** |
+| linear Q + lookahead | + replacing jokers, threshold 0.2 / 0.3 | 11.84 / 12.29 |
+| neural Q + lookahead (seed 2) | rule-based / model-based | 8.60 / 10.68 |
 
-Learning the shop from the sparse reward did not beat the rule-based shop; using the simulator as a model did.
-Thresholds were tuned on the test games, which makes these numbers slightly optimistic; this is why the final
-result is measured on the separate holdout set.
-
-### 5.5 Where runs end
-
-<p align="center"><img src="results/figures/survival.png" width="680" alt="Survival curve"></p>
-
-Share of the 200 test runs that beat at least $b$ blinds. The rule-based agent and PPO lose 35–60% of their runs
-already in ante 1. Our agent loses few runs early; its losses move to antes 4–5, mostly to bosses that restrict play
-(*The Wall*: 4× target, *The Mouth*: one hand type, *The Needle*: one hand, *The Water*: no discards).
+Thresholds were tuned on the test games, so the final result is reported on separate holdout games.
+</details>
 
 ---
 
 ## 6. Results
 
-**Test set** (200 games, development):
+| Agent | Blinds beaten (200 test games) |
+|---|---|
+| Random | 0.00 |
+| DQN on action numbers, 5M steps (3 seeds) | 3.38 ± 0.23 |
+| PPO, 25M steps | 4.15 |
+| Rule-based agent | 5.04 |
+| **Method B:** neural Q + lookahead (5 seeds) | **8.19 ± 0.27** |
+| **Method A:** linear Q + lookahead (5 seeds) | **8.31 ± 0.51** |
+| Linear Q + lookahead + model-based shop | 12.34 |
 
-| Agent | Blinds beaten | Ante reached |
-|---|---|---|
-| Random | 0.00 | 1.00 |
-| Index-based Double DQN, 5M steps (3 seeds) | 3.38 ± 0.23 | 1.71 |
-| PPO, 25M steps | 4.15 | 1.95 |
-| Rule-based agent | 5.04 | 2.21 |
-| Linear Q, no lookahead (5 seeds) | 7.91 ± 0.24 | 3.08 |
-| **Neural Q (Method B)**, lookahead (5 seeds) | 8.19 ± 0.27 | 3.16 |
-| **Linear Q (Method A)**, lookahead (5 seeds) | 8.31 ± 0.51 | 3.21 |
-| Linear Q + lookahead + model-based shop (seed 0) | 12.34 | 4.42 |
+**Final result on 200 unseen holdout games:**
 
-**Final holdout set** (200 unseen games, configuration fixed in advance, evaluated once):
+| Agent | Blinds beaten | Reach ante 5 | Win |
+|---|---|---|---|
+| Random | 0.00 | 0% | 0% |
+| Rule-based agent | 5.13 | 5% | 0% |
+| **Our agent** (5 seeds) | **11.60 ± 0.71** | 53% | 2.7% |
 
-| Agent | Blinds beaten | Ante reached | Runs reaching ante 5 | Runs lost in ante 1 | Wins |
-|---|---|---|---|---|---|
-| Random | 0.00 | 1.00 | 0% | 100% | 0% |
-| Rule-based agent | 5.13 | 2.27 | 5% | 35% | 0% |
-| **Our agent** (linear Q + lookahead + model-based shop), 5 seeds | **11.60 ± 0.71** | 4.23 | 53% | 8% | 2.7% |
-| Our agent, hand weights averaged over the 5 seeds | **11.80** | 4.31 | 52% | 7% | 3.0% |
-
-Mean ± std over training seeds; per-game results are in `results/final/`. The two course methods reach the same
-level (8.31 vs 8.19, difference within one std); with the model-based shop the agent more than doubles the
-rule-based agent's score.
+± is the standard deviation over training seeds. The two course methods reach the same level (8.31 vs 8.19); adding
+the model-based shop more than doubles the rule-based agent's score. Per-game results are in `results/`.
 
 ---
 
 ## 7. Videos
 
-Games of our agent (linear Q-learning with lookahead, training seed 0) at different stages of training, all on the
-same deal (test seed 10000000), followed by a complete winning run. Cards raised with a yellow outline are played,
-red ones discarded. Every game can also be stepped through in the
+Our agent on the **same game** at three stages of training, then a full win. (Cards with a yellow border are played,
+red ones discarded.) All games can also be stepped through in the
 [replay viewer](https://talha-devp.github.io/balatro-rl/replay.html).
 
-**Early training: after 10 episodes** (rule-based shop). On this deal it beats 2 blinds and loses in ante 1;
-on the 64 validation games it averages 4.70 blinds (untrained, with all weights 0: 0 blinds).
+**Early: after 10 training games:** beats 2 blinds (average over 64 validation games: 4.70).
 
-<!-- VIDEO: early -->
+<img src="results/videos/1-early.gif" width="700" alt="Agent after 10 training games">
 
-**Middle of training: after 50 episodes** (rule-based shop). It beats 8 blinds and reaches ante 3; validation
-average 8.42 blinds.
+**Middle: after 50 training games:** beats 8 blinds (validation average: 8.42).
 
-<!-- VIDEO: middle -->
+<img src="results/videos/2-middle.gif" width="700" alt="Agent after 50 training games">
 
-**Final agent:** best hand policy + model-based shop. It beats 16 blinds on the same deal; 12.34 on average over the
-200 test games and 11.50 on the 200 holdout games (this training seed).
+**Final agent (with the model-based shop):** beats 16 blinds (test average: 12.34).
 
-<!-- VIDEO: final -->
+<img src="results/videos/3-final.gif" width="700" alt="Final agent">
 
-**A won game** (holdout seed 30000121): the last antes of a run that beats all 8 antes.
+**A won game:** the last antes of a run that beats all 8 antes.
 
-<!-- VIDEO: win -->
+<img src="results/videos/4-win.gif" width="700" alt="A won game">
 
 ---
 
 ## 8. How to run
 
-### Install
-
-Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
+Requires Python 3.12 and [uv](https://docs.astral.sh/uv/). Everything runs on a CPU; the real game is not needed.
 
 ```bash
 git clone https://github.com/talha-devp/balatro-rl.git
 cd balatro-rl
-uv sync
+uv sync                                    # installs Jackdaw, PyTorch (CPU), Gymnasium, ...
+uv run python scripts/smoke_test.py        # quick check of the installation
 ```
 
-This installs Jackdaw 0.4.0 (prebuilt wheel), Gymnasium, PyTorch (CPU), Stable-Baselines3 and sb3-contrib.
-Windows and Linux (x86_64) wheels are selected automatically; on macOS, add the matching file from the
-[v0.4.0 release](https://github.com/TylerFlar/jackdaw-balatro/releases/tag/v0.4.0). Everything runs on CPU.
-
-Check the installation (random agent, simulation speed, a short MaskablePPO run):
+**Train** Method A (linear Q) and Method B (neural Q), for one seed:
 
 ```bash
-uv run python scripts/smoke_test.py
+uv run python scripts/train_approx_q.py --episodes 1500 --reward blinds --full-actions --lookahead 6 --explore smart --seed 0 --run-name la6-seed0
+uv run python scripts/train_neural_q.py --episodes 1500 --full-actions --lookahead 6 --seed 0 --run-name nq-la6-seed0
 ```
 
-### Train
-
-**Linear Q-learning (Method A)**, 5 seeds, with the sampled discard lookahead (drop `--lookahead 6` for the variant
-without it):
+**Evaluate** on the 200 test games (results as JSON):
 
 ```bash
-for s in 0 1 2 3 4; do
-  uv run python scripts/train_approx_q.py --episodes 1500 --eval-every 250 --reward blinds \
-      --full-actions --lookahead 6 --explore smart --seed $s --run-name la6-seed$s
-done
+uv run python scripts/shop_stats.py --episodes 200 --agent random --agent smart --agent approxq=runs/approxq/la6-seed0 --out results/eval.json
+# final agent (model-based shop) on the holdout games
+uv run python scripts/shop_stats.py --episodes 200 --seed-base 30000000 --agent "simshop=runs/approxq/la6-seed0:0.1:12:0.1"
 ```
 
-Options used in the ablations: `--scorer estimate` (the rule-based agent's score estimate instead of the engine),
-`--reward shaped:loss=0,score_progress=0.1,blind_beaten=0.5,boss_beaten=0.3` (Jackdaw's shaped reward), no
-`--full-actions` (only the environment's sampled action table), `--learn-shop --shaping 0.3` (learned shop with
-potential-based shaping), `--snapshots 10,50` (also save the weights after 10 and 50 episodes).
-
-**Neural Q-learning (Method B):**
+<details>
+<summary>More commands: baselines, figures, replays, videos (click to open)</summary>
 
 ```bash
-for s in 0 1 2 3 4; do
-  uv run python scripts/train_neural_q.py --episodes 1500 --full-actions --lookahead 6 --seed $s --run-name nq-la6-seed$s
-done
-```
-
-**Baselines:** MaskablePPO (`third_party/jackdaw_examples/train_maskable_ppo.py`, or several seeds with
-`scripts/run_ppo_seeds.ps1`) and index-based Double DQN:
-
-```bash
+# baselines
+uv run python third_party/jackdaw_examples/train_maskable_ppo.py --timesteps 25000000 --run-dir runs/ppo --run-name seed0
 uv run python scripts/train_dqn.py --timesteps 5000000 --run-name seed0 --seed 0
+# ablation options for train_approx_q.py: --scorer estimate, --reward shaped:..., no --full-actions,
+# --learn-shop --shaping 0.3, --snapshots 10,50 (save weights after 10 and 50 games)
+
+# figures
+uv run python scripts/plot_curves.py && uv run python scripts/plot_survival.py && uv run python scripts/plot_report.py
+# record a game and watch it
+uv run python scripts/record_game.py --agent "simshop=runs/approxq/la6-seed0:0.1:12:0.1" --seed 10000000 --out website/replays/best-10000000.json
+python -m http.server --directory website            # http://localhost:8000/replay.html
+python scripts/render_video.py --replay best-10000000.json --out results/videos/3-final.gif --fps 7.5
 ```
 
-Training writes `runs/<algo>/<run>/` (config, `progress.csv`, `eval.csv`, weights or models); `runs/` is not tracked
-by git. A file named `STOP` in a run directory ends training early and keeps the weights;
-`scripts/run_status.py` prints the state of all runs.
-
-### Evaluate
-
-```bash
-# any agent on the 200 test games: blinds beaten, shop behaviour, per-game results
-uv run python scripts/shop_stats.py --episodes 200 --agent random --agent smart --out results/baselines.json
-uv run python scripts/shop_stats.py --episodes 200 --agent approxq=runs/approxq/la6-seed0 --out results/la6-seed0.json
-# the final agent on the holdout games
-uv run python scripts/shop_stats.py --episodes 200 --seed-base 30000000 \
-    --agent "simshop=runs/approxq/la6-seed0:0.1:12:0.1" --out results/final/best-seed0.json
-# where runs end (ante, blind, boss)
-uv run python scripts/death_analysis.py --agent approxq=runs/approxq/la6-seed0 --episodes 200
-```
-
-| `--agent` spec | Agent |
+| `--agent` | Agent |
 |---|---|
-| `random`, `smart` | uniformly random legal action; Jackdaw's rule-based agent |
-| `ppo=<model.zip>`, `dqn=<model.pt>` | MaskablePPO / index-based DQN models |
-| `approxq=<run dir>[:final]` | linear Q-learning agent (best or final weights) |
-| `neuralq=<run dir>[:final]` | neural Q-learning agent |
-| `simshop=<run dir>:<buy>:<samples>:<replace>` | Q-learning hand policy with the model-based shop |
+| `random`, `smart` | random legal action; rule-based agent |
+| `ppo=<zip>`, `dqn=<pt>` | PPO / DQN models |
+| `approxq=<run dir>`, `neuralq=<run dir>` | linear / neural Q-learning |
+| `simshop=<run dir>:<buy>:<samples>:<replace>` | Q-learning hands + model-based shop |
 
-The weight-averaged final agent is in `results/agents/` (copy both files to `runs/approxq/la6-avg5/` as
-`weights_best.json` and `config.json` to evaluate it).
-
-### Figures, replays and videos
-
-```bash
-uv run python scripts/plot_curves.py        # learning curves  -> results/figures/
-uv run python scripts/plot_survival.py      # survival curve   -> results/figures/
-uv run python scripts/plot_report.py        # comparison, ablation, exploration figures
-uv run python scripts/record_game.py --agent "simshop=runs/approxq/la6-seed0:0.1:12:0.1" \
-    --seed 10000000 --label "Our agent" --out website/replays/best-10000000.json
-python -m http.server --directory website   # replay viewer: http://localhost:8000/replay.html
-python scripts/render_video.py --replay best-10000000.json --out videos/final.mp4 --fps 4   # needs playwright + ffmpeg
-```
-
-### Code layout
-
-| File | Purpose |
-|---|---|
-| `scripts/approxq_agent.py` | features, build-power estimate, hybrid agent (learned hand decisions, rule-based or model-based shop) |
-| `scripts/train_approx_q.py` | linear (approximate) Q-learning, Method A |
-| `scripts/train_neural_q.py` | candidate-conditioned neural Q-learning, Method B |
-| `scripts/lookahead.py` | sampled draws for discard decisions (expectimax features) |
-| `scripts/joker_sim.py` | simulation-based joker values (the simulator used as a model) |
-| `scripts/train_dqn.py`, `scripts/eval_dqn.py` | index-based Double DQN baseline |
-| `scripts/shop_stats.py`, `scripts/death_analysis.py`, `scripts/eval_baselines.py` | evaluation |
-| `scripts/plot_*.py`, `scripts/record_*.py`, `scripts/render_video.py`, `website/` | figures, replays, videos, project page |
-| `results/` | evaluation results (JSON) and figures |
+Training writes to `runs/<algo>/<run>/` (not in git). Main code: `scripts/approxq_agent.py` (features, agent),
+`train_approx_q.py`, `train_neural_q.py`, `lookahead.py` (discard lookahead), `joker_sim.py` (model-based shop),
+`train_dqn.py`.
+</details>
 
 ---
 
-## 9. Discussion and limitations
+## 9. Conclusion and limitations
 
-* **Features over indices.** Scoring each candidate action from its own features was the key step: it fixed the
-  meaning problem of index-based deep RL and made learning about 100× more sample efficient (≈100k steps instead of
-  5–25M).
-* **Linear vs. neural Q.** With the same features both reach the same level. The linear learner learns faster and is
-  interpretable but unstable late in training; the neural learner is slower and steadier. The features carry most
-  of the knowledge, so extra capacity brings little here.
-* **Course concepts used:** MDP formulation; Q-learning and TD errors; approximate Q-learning with features; DQN
-  with replay buffer and target network; $\varepsilon$-greedy exploration and off-policy learning; depth-limited
-  expectimax with an evaluation function (discards); model-based one-step lookahead (shop).
-* **Limitations.** Shop thresholds were tuned on the test games (about 0.8 blinds optimistic), so final numbers come
-  from the holdout set. The model-based shop values only immediate scoring and ignores money-making and slowly
-  scaling jokers; planets, vouchers and packs are still chosen by the rule-based agent. Next steps would be a shop
-  value function that includes money, planning over several hands of a round, and boss-specific features.
+* Giving the agent **features of each action** instead of action numbers was the key idea: it learns in ~100k steps
+  what PPO/DQN could not learn in 25M.
+* Linear and neural Q-learning reach the same score with the same features; the linear one learns faster and is
+  easier to explain, the neural one is more stable.
+* Using the simulator as a **model** for the shop doubled the score over the rule-based agent.
+* **Limitations:** the shop only looks at the immediate score of jokers (not money or jokers that grow over time),
+  planets and vouchers are still chosen by the rule-based agent, and the agent struggles against bosses with special
+  rules in antes 4–5.
+
+**Course topics used:** MDPs, Q-learning and TD error, approximate Q-learning with features, DQN (replay buffer,
+target network), ε-greedy exploration and off-policy learning, expectimax, model-based lookahead.
 
 ## References
 
-1. S. Russell, P. Norvig. *Artificial Intelligence: A Modern Approach*, 4th ed., 2021 (approximate Q-learning, expectimax).
+1. S. Russell, P. Norvig. *Artificial Intelligence: A Modern Approach*, 4th ed., 2021.
 2. R. S. Sutton, A. G. Barto. *Reinforcement Learning: An Introduction*, 2nd ed., 2018.
 3. V. Mnih et al. Human-level control through deep reinforcement learning. *Nature*, 2015.
 4. H. van Hasselt, A. Guez, D. Silver. Deep reinforcement learning with double Q-learning. *AAAI*, 2016.
 5. A. Y. Ng, D. Harada, S. Russell. Policy invariance under reward transformations. *ICML*, 1999.
-6. C. J. C. H. Watkins, P. Dayan. Q-learning. *Machine Learning*, 1992.
-7. J. Schulman et al. Proximal policy optimization algorithms. arXiv:1707.06347, 2017.
-8. T. Flar. Jackdaw: a headless Balatro simulator. https://github.com/TylerFlar/jackdaw-balatro, 2026.
+6. J. Schulman et al. Proximal policy optimization algorithms. arXiv:1707.06347, 2017.
+7. T. Flar. Jackdaw: a headless Balatro simulator. https://github.com/TylerFlar/jackdaw-balatro, 2026.
 
-## Third-party code
-
-`third_party/jackdaw_examples/` holds the training/evaluation examples from
-[jackdaw-balatro](https://github.com/TylerFlar/jackdaw-balatro/tree/main/examples) (MIT License, © 2026 Tyler Flar;
-see the `LICENSE` file there). Balatro is a game by LocalThunk; this is an unaffiliated student project.
+`third_party/jackdaw_examples/` contains example scripts from Jackdaw (MIT License, © 2026 Tyler Flar). Balatro is a
+game by LocalThunk; this is an unaffiliated student project.
