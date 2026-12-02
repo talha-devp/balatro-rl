@@ -64,7 +64,7 @@ and "play cards 1-2-3-4-8" next time). The network cannot learn what its outputs
 **Our fix:** list every legal card combination ourselves and describe each one with **features** (how much it
 scores, whether it beats the blind, …). The agent then scores each candidate action by its features.
 
-*Lectures: lec09 (Reinforcement Learning II) for DQN. Not from the lectures: PPO [6].*
+*Lectures: lec09 (Reinforcement Learning II) for DQN. Not from the lectures: PPO [5].*
 
 ### 2.2 Method A: approximate (linear) Q-learning
 
@@ -187,11 +187,7 @@ $$
 so the total reward of a game is exactly the number of blinds beaten. There is no separate penalty for losing:
 losing ends the game, so all future reward is lost. This change alone raised the score from **6.80 to 8.10** blinds.
 
-We also tried **reward shaping** for the shop ($F = \gamma\Phi(s') - \Phi(s)$, with $\Phi$ = the strength of the
-jokers). A first version accidentally punished every step, and the agent learned to lose quickly; after the fix it
-did not help (5.34 vs 5.43 blinds), so the final agent does not use it.
-
-*Lectures: lec06 (MDPs I) for rewards and discounting. Not from the lectures: potential-based reward shaping [5].*
+*Lectures: lec06 (MDPs I) for rewards and discounting.*
 
 ---
 
@@ -340,7 +336,7 @@ uv run python scripts/shop_stats.py --episodes 200 --seed-base 30000000 --agent 
 uv run python third_party/jackdaw_examples/train_maskable_ppo.py --timesteps 25000000 --run-dir runs/ppo --run-name seed0
 uv run python scripts/train_dqn.py --timesteps 5000000 --run-name seed0 --seed 0
 # ablation options for train_approx_q.py: --scorer estimate, --reward shaped:..., no --full-actions,
-# --learn-shop --shaping 0.3, --snapshots 10,50 (save weights after 10 and 50 games)
+# --learn-shop, --snapshots 10,50 (save weights after 10 and 50 games)
 
 # figures
 uv run python scripts/plot_curves.py && uv run python scripts/plot_survival.py && uv run python scripts/plot_report.py
@@ -384,9 +380,8 @@ target network), ε-greedy exploration and off-policy learning, expectimax, mode
 2. R. S. Sutton, A. G. Barto. *Reinforcement Learning: An Introduction*, 2nd ed., 2018.
 3. V. Mnih et al. Human-level control through deep reinforcement learning. *Nature*, 2015.
 4. H. van Hasselt, A. Guez, D. Silver. Deep reinforcement learning with double Q-learning. *AAAI*, 2016.
-5. A. Y. Ng, D. Harada, S. Russell. Policy invariance under reward transformations. *ICML*, 1999.
-6. J. Schulman et al. Proximal policy optimization algorithms. arXiv:1707.06347, 2017.
-7. T. Flar. Jackdaw: a headless Balatro simulator. https://github.com/TylerFlar/jackdaw-balatro, 2026.
+5. J. Schulman et al. Proximal policy optimization algorithms. arXiv:1707.06347, 2017.
+6. T. Flar. Jackdaw: a headless Balatro simulator. https://github.com/TylerFlar/jackdaw-balatro, 2026.
 
 `third_party/jackdaw_examples/` contains example scripts from Jackdaw (MIT License, © 2026 Tyler Flar). Balatro is a
 game by LocalThunk; this is an unaffiliated student project.
