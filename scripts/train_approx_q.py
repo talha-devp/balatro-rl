@@ -18,7 +18,8 @@ F = gamma*Phi(s') - Phi(s), Phi(s) = --shaping * (phi(s) - phi(s_0)) (build powe
 start of the run), Phi(terminal) = 0; --shaping 0 turns it off.
 Exploration: epsilon-greedy over the learner's legal actions, epsilon decaying linearly.
 
-Writes runs/approxq/<run>/: config.json, progress.csv, eval.csv, weights_best.json, weights_final.json.
+Writes runs/approxq/<run>/: config.json, progress.csv, eval.csv, weights_best.json, weights_final.json
+(and weights_ep<N>.json for every episode N listed in --snapshots).
 """
 
 from __future__ import annotations
@@ -81,6 +82,8 @@ def parse_args(argv=None):
     p.add_argument("--eval-every", type=int, default=500, help="episodes between validation runs")
     p.add_argument("--eval-episodes", type=int, default=64)
     p.add_argument("--log-every", type=int, default=100)
+    p.add_argument("--snapshots", default="",
+                   help="comma-separated episodes at which to also save weights_ep<N>.json (e.g. for videos of early training)")
     return p.parse_args(argv)
 
 
@@ -119,6 +122,7 @@ def main(argv=None):
     tds = {"hand": deque(maxlen=5000), "shop": deque(maxlen=5000)}
     steps, best = 0, -np.inf
     updates = {"hand": 0, "shop": 0}
+    snapshots = {int(e) for e in args.snapshots.split(",") if e.strip()}
     start = time.perf_counter()
 
     def weights_dict():
@@ -153,6 +157,8 @@ def main(argv=None):
 
     try:
         for ep in range(args.episodes):
+            if ep in snapshots:
+                save_weights(f"weights_ep{ep}.json")
             if ep % args.eval_every == 0:
                 score = evaluate(ep)
                 if score > best:
