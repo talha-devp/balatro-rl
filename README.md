@@ -45,6 +45,8 @@ As an MDP: the state is the game state, actions are the legal moves, transitions
 contents), the reward is +1 per blind beaten (Section 3), the discount is $\gamma = 0.95$, and the episode ends when
 a blind is failed or the run is won.
 
+*Lectures: lec06 (MDPs I), lec07 (MDPs II).*
+
 **Why it is hard:** many possible actions, random draws, shop decisions that pay off only several rounds later, a
 rare reward, and a target that grows very fast.
 
@@ -61,6 +63,8 @@ and "play cards 1-2-3-4-8" next time). The network cannot learn what its outputs
 
 **Our fix:** list every legal card combination ourselves and describe each one with **features** (how much it
 scores, whether it beats the blind, …). The agent then scores each candidate action by its features.
+
+*Lectures: lec09 (Reinforcement Learning II) for DQN. Not from the lectures: PPO [6].*
 
 ### 2.2 Method A: approximate (linear) Q-learning
 
@@ -83,6 +87,8 @@ hand and the play does not beat the blind", the agent learned that this loses th
 
 The learner makes the **hand decisions** (which cards to play or discard). Other decisions (choosing blinds, packs)
 come from the rule-based agent, and the shop from Section 2.5.
+
+*Lectures: lec08 (Reinforcement Learning I) for Q-learning and the TD update, lec09 (Reinforcement Learning II) for approximate Q-learning with features. Not from the lectures: computing the exact score with the game engine (our own idea).*
 
 <details>
 <summary>All 18 features and the learned weights (click to open)</summary>
@@ -123,6 +129,8 @@ $$
 
 This probability (and the average score) are given to the Q-function as two extra features.
 
+*Lectures: lec05 (Adversarial Search) for expectimax, lec08 (Reinforcement Learning I) for estimating an average from samples. Not from the lectures: using the result as a Q-learning feature (our own idea).*
+
 ### 2.4 Method B: neural Q-learning
 
 Same features, but $Q$ is a small neural network (18 → 64 → 64 → 1) instead of a weighted sum. It is trained like
@@ -133,6 +141,8 @@ $$
 y = r + \gamma Q_{\text{target}}\big(s', \arg\max_{a'} Q(s',a')\big), \qquad \text{loss} = \text{Huber}\big(Q(s,a) - y\big)
 $$
 
+*Lectures: lec09 (Reinforcement Learning II) for DQN. Not from the lectures: Double DQN [4], Huber loss and the Adam optimizer.*
+
 ### 2.5 Shop: using the simulator as a model
 
 Learning which joker to buy from a reward that comes many rounds later did not work well. Instead, the agent uses
@@ -140,6 +150,8 @@ the simulator as a **model**: for each joker in the shop it deals 12 random hand
 joker, and buys the joker whose gain is largest (if the gain is above a threshold). When all slots are full, it
 replaces its weakest joker if the new one is clearly better. This one-step lookahead gave the biggest improvement of
 the project (Section 5).
+
+*Lectures: lec08 (Reinforcement Learning I) for model-based RL and lookahead with a model, lec05 (Adversarial Search) for averaging over random outcomes. Not from the lectures: the joker simulation itself (our own design).*
 
 <details>
 <summary>Hyperparameters (click to open)</summary>
@@ -179,6 +191,8 @@ We also tried **reward shaping** for the shop ($F = \gamma\Phi(s') - \Phi(s)$, w
 jokers). A first version accidentally punished every step, and the agent learned to lose quickly; after the fix it
 did not help (5.34 vs 5.43 blinds), so the final agent does not use it.
 
+*Lectures: lec06 (MDPs I) for rewards and discounting. Not from the lectures: potential-based reward shaping [5].*
+
 ---
 
 ## 4. Exploration
@@ -194,6 +208,8 @@ $$
 and learned nothing. Q-learning is **off-policy** (it can learn from actions taken by someone else), so when
 exploring, our agent takes the **rule-based agent's** move instead of a random one. What it learns is still its own
 policy, and that policy ends up 3 blinds better than the rule-based agent.
+
+*Lectures: lec09 (Reinforcement Learning II) for exploration vs. exploitation and ε-greedy, lec08 (Reinforcement Learning I) for off-policy learning. Not from the lectures: exploring with the rule-based agent's move (our own idea).*
 
 <p align="center"><img src="results/figures/exploration.png" width="650" alt="Epsilon schedule"></p>
 
