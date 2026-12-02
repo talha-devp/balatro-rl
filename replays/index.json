@@ -76,5 +76,17 @@
   "label": "Random - seed 10000011 (0 blinds)",
   "blinds": 0,
   "won": false
+ },
+ {
+  "file": "train-ep10-10000000.json",
+  "label": "Training stage - Linear Q after 10 episodes - seed 10000000 (2 blinds)",
+  "blinds": 2,
+  "won": false
+ },
+ {
+  "file": "train-ep50-10000000.json",
+  "label": "Training stage - Linear Q after 50 episodes - seed 10000000 (8 blinds)",
+  "blinds": 8,
+  "won": false
  }
 ]
