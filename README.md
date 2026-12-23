@@ -378,9 +378,9 @@ target network), ε-greedy exploration and off-policy learning, expectimax, mode
 
 * **Talha Genç:** project management; choice of the environment and methods; the AI-related technical decisions
   (Q-learning design, dropping PPO/DQN, the final set of methods).
-* **Arda Akçın:** the project website and the replay viewer, designed from his own ideas.
+* **Arda Akçın:** the project website and the replay viewer, built on Arda's own design ideas.
 * **Fatih Kaan Doğan:** analysis of the runs (death and survival analysis, per-seed results, shop statistics,
-  learning curves), using his in-depth knowledge of Balatro to interpret the agent's behaviour.
+  learning curves), drawing on in-depth knowledge of Balatro to interpret the agent's behaviour.
 
 ## AI Use Declaration
 
