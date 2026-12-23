@@ -13,6 +13,8 @@ and standard deep RL (PPO and DQN).
 
 **Result:** on 200 games it has never seen, our agent beats **11.6 blinds** per run on average, more than twice
 the rule-based agent (5.1). Half of its runs reach ante 5, and about 3% win the whole game.
+A **win** means beating all 24 blinds (8 antes) in a row, and failing a single blind ends the run, so wins are rare:
+the rule-based agent never won. This is why our main metric is **blinds beaten per run**, not the win rate.
 
 <p align="center"><img src="results/figures/comparison.png" width="700" alt="Blinds beaten by every agent on the same 200 games"></p>
 
@@ -272,6 +274,12 @@ Thresholds were tuned on the test games, so the final result is reported on sepa
 | Random | 0.00 | 0% | 0% |
 | Rule-based agent | 5.13 | 5% | 0% |
 | **Our agent** (5 seeds) | **11.60 ± 0.71** | 53% | 2.7% |
+
+**What "Win" means.** A run counts as a win only if the agent beats **all 24 blinds (8 antes) without failing any**.
+One failed blind ends the run at once, the score target grows from 300 to 50,000 points, and every ante ends with a
+boss blind that adds a special rule. So a single win needs 24 successes in a row. Neither the random agent nor the
+rule-based agent won any of the 200 test games; our agent won 2.7% of them (about 5 games per seed). The win rate is
+therefore a very strict measure, and the number of blinds beaten shows progress much better.
 
 ± is the standard deviation over training seeds. The two course methods reach the same level (8.31 vs 8.19); adding
 the model-based shop more than doubles the rule-based agent's score. Per-game results are in `results/`.
